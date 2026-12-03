@@ -1,79 +1,61 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#102c27">
-  <title>SANJID | NID Text Extractor</title>
+  <meta name="theme-color" content="#064e37">
+  <title>SANJID | NID Formatter</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="page">
-    <header class="topbar">
+
+  <div class="container">
+
+    <header class="header">
       <div class="brand">SANJID</div>
-      <div class="brand-sub">SMART NID TEXT EXTRACTOR</div>
+      <div class="build">BUILD BY SANJID</div>
+      <div class="subtitle">SMART NID INFORMATION FORMATTER</div>
     </header>
 
-    <main>
-      <section class="hero">
-        <span class="tag">FREE OCR TOOL</span>
-        <h1>NID Text Extractor</h1>
-        <p>ছবি থেকে সহজেই NID-এর তথ্য বের করুন</p>
-      </section>
+    <section class="input-card">
+      <h2>✍️ NID Information Input</h2>
+      <p>একসাথে সকল তথ্য লিখুন অথবা Paste করুন</p>
 
-      <section class="card">
-        <h2>ছবি Upload করুন</h2>
-        <p class="hint">আপনার NID-এর পরিষ্কার ছবি নির্বাচন করুন</p>
+      <textarea
+        id="inputText"
+        placeholder="উদাহরণ:
 
-        <label class="upload-box" for="imageInput">
-          <span class="upload-icon">↑</span>
-          <strong>ছবি নির্বাচন করুন</strong>
-          <span id="fileName">JPG, PNG অথবা JPEG</span>
-          <input type="file" id="imageInput" accept="image/*">
-        </label>
+সুলতানা
+আলী মতবর
+হালিমা বেগম
+Date of Birth 01 Mar 1990
+NID No
+688 403 8784"
+      ></textarea>
 
-        <button id="extractBtn" disabled>
-          তথ্য বের করুন
-        </button>
+      <button id="formatBtn">✦ Format Information</button>
+      <p id="status">আপনার তথ্য এখানে লিখুন</p>
+    </section>
 
-        <p id="status">প্রথমে একটি ছবি নির্বাচন করুন</p>
-      </section>
+    <section class="result-card" id="resultCard" hidden>
+      <div class="result-heading">
+        <h2>✓ Formatted Result</h2>
+        <span>সকল তথ্য প্রস্তুত!</span>
+      </div>
 
-      <section id="results" class="card results" hidden>
-        <h2>প্রাপ্ত তথ্য</h2>
-        <p class="hint">প্রয়োজনে তথ্য সংশোধন করে নিন</p>
+      <div id="resultList"></div>
 
-        <label>নাম</label>
-        <input id="name" type="text" placeholder="নাম">
-
-        <label>পিতার নাম (বাংলা)</label>
-        <input id="fatherBn" type="text">
-
-        <label>পিতার নাম (English)</label>
-        <input id="fatherEn" type="text">
-
-        <label>মাতার নাম (বাংলা)</label>
-        <input id="motherBn" type="text">
-
-        <label>মাতার নাম (English)</label>
-        <input id="motherEn" type="text">
-
-        <label>NID Number</label>
-        <input id="nid" type="text">
-
-        <label>জন্ম তারিখ</label>
-        <input id="dob" type="text">
-
-        <button id="copyBtn" onclick="copyAll()">
-          সব তথ্য Copy করুন
-        </button>
-      </section>
-    </main>
+      <button id="copyAllBtn" class="copy-all">
+        সব তথ্য Copy করুন
+      </button>
+    </section>
 
     <footer>
-      <strong>SANJID</strong> · Smart NID Extractor
-      <p>আপনার ব্যক্তিগত তথ্য নিরাপদ রাখুন</p>
+      <strong>🔒 আপনার ব্যক্তিগত তথ্য নিরাপদ রাখুন</strong>
+      <p>Powered by <b>SANJID</b> ♥</p>
     </footer>
+
   </div>
 
   <script src="app.js"></script>
