@@ -4,92 +4,53 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bangladesh NID Extractor</title>
+  <title>BD NID Text Extractor</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-  <div class="container">
-
+  <main class="container">
     <header>
-      <h1>🇧🇩 NID Text Extractor</h1>
+      <h1>BD NID Text Extractor</h1>
       <p>ছবি থেকে NID-এর তথ্য বের করুন</p>
     </header>
 
-    <section class="upload-box">
+    <section class="upload-card">
       <h2>ছবি Upload করুন</h2>
-
-      <input
-        type="file"
-        id="imageInput"
-        accept="image/png,image/jpeg,image/webp"
-      >
-
-      <button id="extractBtn" disabled>
-        তথ্য বের করুন
-      </button>
-
-      <p id="status"></p>
+      <input type="file" id="imageInput" accept="image/*">
+      <button id="extractBtn" disabled>তথ্য বের করুন</button>
+      <p id="status">প্রথমে একটি ছবি নির্বাচন করুন</p>
     </section>
 
     <section id="results" hidden>
-
       <h2>প্রাপ্ত তথ্য</h2>
 
-      <div class="field">
-        <label>Name / নাম</label>
-        <input id="name" type="text">
-        <button onclick="copyField('name')">Copy</button>
-      </div>
+      <label>নাম</label>
+      <input id="name" type="text">
 
-      <div class="field">
-        <label>Father / পিতা (বাংলা)</label>
-        <input id="fatherBn" type="text">
+      <label>পিতার নাম (বাংলা)</label>
+      <input id="fatherBn" type="text">
 
-        <label>Father (English)</label>
-        <input id="fatherEn" type="text">
+      <label>পিতার নাম (English)</label>
+      <input id="fatherEn" type="text">
 
-        <button onclick="copyBoth('fatherBn','fatherEn')">
-          Copy Both
-        </button>
-      </div>
+      <label>মাতার নাম (বাংলা)</label>
+      <input id="motherBn" type="text">
 
-      <div class="field">
-        <label>Mother / মাতা (বাংলা)</label>
-        <input id="motherBn" type="text">
+      <label>মাতার নাম (English)</label>
+      <input id="motherEn" type="text">
 
-        <label>Mother (English)</label>
-        <input id="motherEn" type="text">
+      <label>NID Number</label>
+      <input id="nid" type="text">
 
-        <button onclick="copyBoth('motherBn','motherEn')">
-          Copy Both
-        </button>
-      </div>
+      <label>জন্ম তারিখ</label>
+      <input id="dob" type="text">
 
-      <div class="field">
-        <label>NID Number</label>
-        <input id="nid" type="text">
-        <button onclick="copyField('nid')">Copy</button>
-      </div>
-
-      <div class="field">
-        <label>Date of Birth (D/M/YYYY)</label>
-        <input id="dob" type="text">
-        <button onclick="copyField('dob')">Copy</button>
-      </div>
-
-      <button id="copyAll">Copy All Information</button>
-
+      <button onclick="copyAll()">সব তথ্য Copy করুন</button>
     </section>
 
-    <footer>
-      <p>Bangladesh NID Text Extractor</p>
-      <p>তথ্য কপি করার আগে মূল কার্ডের সঙ্গে মিলিয়ে নিন।</p>
-    </footer>
-
-  </div>
+    <footer>আপনার তথ্য যাচাই করে ব্যবহার করুন।</footer>
+  </main>
 
   <script src="app.js"></script>
-
 </body>
 </html>
