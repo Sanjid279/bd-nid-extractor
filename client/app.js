@@ -1,123 +1,119 @@
 
-const imageInput = document.getElementById("imageInput");
-const extractBtn = document.getElementById("extractBtn");
-const statusText = document.getElementById("status");
+const input = document.getElementById("imageInput");
+const button = document.getElementById("extractBtn");
+const statusBox = document.getElementById("status");
 const results = document.getElementById("results");
 
-imageInput.addEventListener("change", () => {
-  extractBtn.disabled = !imageInput.files.length;
-  statusText.textContent = imageInput.files.length
-    ? "ছবি নির্বাচন করা হয়েছে।"
-    : "";
+async function loadOCR() {
+  if (window.Tesseract) return;
+
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+}
+
+function normalizeDigits(text) {
+  return text.replace(/[০-৯]/g, d =>
+    "০১২৩৪৫৬৭৮৯".indexOf(d)
+  );
+}
+
+function findValue(text, labels) {
+  const lines = text.split(/\r?\n/).map(x => x.trim());
+
+  for (let i = 0; i < lines.length; i++) {
+    for (const label of labels) {
+      const re = new RegExp("^" + label + "\\s*[:：-]?\\s*(.*)$", "i");
+      const match = lines[i].match(re);
+
+      if (match) {
+        return match[1].trim() || lines[i + 1] || "";
+      }
+    }
+  }
+  return "";
+}
+
+input.addEventListener("change", () => {
+  button.disabled = !input.files.length;
 });
 
-extractBtn.addEventListener("click", async () => {
-  const file = imageInput.files[0];
+button.addEventListener("click", async () => {
+  const file = input.files[0];
+  if (!file) return;
 
-  if (!file) {
-    statusText.textContent = "আগে একটি ছবি নির্বাচন করুন।";
-    return;
-  }
-
-  if (file.size > 8 * 1024 * 1024) {
-    statusText.textContent = "ছবির সাইজ ৮ MB-এর কম হতে হবে।";
-    return;
-  }
-
-  const formData = new FormData();
-  formData.append("image", file);
-
-  extractBtn.disabled = true;
-  statusText.textContent = "ছবি থেকে তথ্য বের করা হচ্ছে...";
+  button.disabled = true;
+  statusBox.textContent = "OCR চালু হচ্ছে... অপেক্ষা করুন";
   results.hidden = true;
 
+  let worker;
+
   try {
-    const response = await fetch("/api/extract", {
-      method: "POST",
-      body: formData
+    await loadOCR();
+
+    worker = await Tesseract.createWorker("ben+eng", 1, {
+      logger: message => {
+        if (message.status === "recognizing text") {
+          statusBox.textContent =
+            "তথ্য পড়া হচ্ছে: " +
+            Math.round(message.progress * 100) + "%";
+        }
+      }
     });
 
-    const data = await response.json();
+    const output = await worker.recognize(file);
+    const raw = output.data.text;
+    const text = normalizeDigits(raw);
 
-    if (!response.ok) {
-      throw new Error(data.error || "তথ্য বের করা যায়নি।");
-    }
+    const name = findValue(text, ["নাম", "Name"]);
+    const father = findValue(text, ["পিতা", "Father"]);
+    const mother = findValue(text, ["মাতা", "Mother"]);
+    const dob = findValue(text, [
+      "জন্ম তারিখ", "Date of Birth", "DOB"
+    ]);
 
-    const fields = data.fields || {};
+    const nidMatch = text.match(/\b\d{10,17}\b/);
 
-    document.getElementById("name").value =
-      fields.name || "";
-
-    document.getElementById("fatherBn").value =
-      fields.fatherBn || "";
-
-    document.getElementById("fatherEn").value =
-      fields.fatherEn || "";
-
-    document.getElementById("motherBn").value =
-      fields.motherBn || "";
-
-    document.getElementById("motherEn").value =
-      fields.motherEn || "";
-
+    document.getElementById("name").value = name;
+    document.getElementById("fatherBn").value = father;
+    document.getElementById("fatherEn").value = "";
+    document.getElementById("motherBn").value = mother;
+    document.getElementById("motherEn").value = "";
     document.getElementById("nid").value =
-      (fields.nid || "").replace(/\s+/g, "");
-
-    document.getElementById("dob").value =
-      fields.dob || "";
+      nidMatch ? nidMatch[0] : "";
+    document.getElementById("dob").value = dob;
 
     results.hidden = false;
-    statusText.textContent =
-      "তথ্য শনাক্ত হয়েছে। মূল NID-এর সঙ্গে মিলিয়ে নিন।";
+    statusBox.textContent =
+      "OCR সম্পন্ন হয়েছে। তথ্যগুলো যাচাই করে নিন।";
 
   } catch (error) {
-    statusText.textContent =
-      "সমস্যা: " + error.message;
-
+    statusBox.textContent =
+      "OCR Error: " + error.message;
   } finally {
-    extractBtn.disabled = false;
+    if (worker) await worker.terminate();
+    button.disabled = false;
   }
 });
 
-async function copyField(id) {
-  const value = document.getElementById(id).value;
-  await copyText(value);
-}
+window.copyField = function(id) {
+  const field = document.getElementById(id);
+  navigator.clipboard.writeText(field.value);
+};
 
-async function copyBoth(id1, id2) {
-  const first = document.getElementById(id1).value;
-  const second = document.getElementById(id2).value;
-
-  await copyText(first + "\n" + second);
-}
-
-async function copyText(value) {
-  try {
-    await navigator.clipboard.writeText(value);
-    statusText.textContent = "Copy সফল হয়েছে!";
-  } catch {
-    statusText.textContent =
-      "Copy করা যায়নি। তথ্যটি হাতে নির্বাচন করুন।";
-  }
-}
-
-document.getElementById("copyAll").addEventListener("click", async () => {
-  const fields = [
-    ["Name", "name"],
-    ["Father (বাংলা)", "fatherBn"],
-    ["Father (English)", "fatherEn"],
-    ["Mother (বাংলা)", "motherBn"],
-    ["Mother (English)", "motherEn"],
-    ["NID Number", "nid"],
-    ["Date of Birth", "dob"]
+window.copyAll = function() {
+  const ids = [
+    "name", "fatherBn", "fatherEn",
+    "motherBn", "motherEn", "nid", "dob"
   ];
 
-  const output = fields
-    .map(([label, id]) => {
-      return label + ": " +
-        document.getElementById(id).value;
-    })
-    .join("\n");
+  const text = ids.map(id =>
+    id + ": " + document.getElementById(id).value
+  ).join("\n");
 
-  await copyText(output);
-});
+  navigator.clipboard.writeText(text);
+};
