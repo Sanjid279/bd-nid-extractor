@@ -28,6 +28,130 @@ const resultList = document.getElementById("resultList");
 const statusText = document.getElementById("status");
 const copyAllBtn = document.getElementById("copyAllBtn");
 
+// Common name spellings
+const knownNames = {
+  "করম": "KOROM",
+  "রহিম": "ROHIM",
+  "রহিমা": "ROHIMA",
+  "ইব্রাহীম": "IBRAHIM",
+  "ইব্রাহিম": "IBRAHIM",
+  "রিনা": "RINA",
+  "রীনা": "RINA",
+  "পারভীন": "PARVIN",
+  "পারভিন": "PARVIN",
+  "ঝর্না": "JHORNA",
+  "ঝর্ণা": "JHORNA",
+  "বেগম": "BEGUM",
+  "সুলতানা": "SULTANA",
+  "আলী": "ALI",
+  "মতবর": "MOTOBOR",
+  "হালিমা": "HALIMA",
+  "আক্তার": "AKTER",
+  "আখতার": "AKHTAR",
+  "খাতুন": "KHATUN",
+  "আনোয়ার": "ANWAR",
+  "আনোয়ার": "ANWAR",
+  "মোহাম্মদ": "MOHAMMAD",
+  "মোঃ": "MD",
+  "মো.": "MD",
+  "নাজমা": "NAZMA",
+  "আয়েশা": "AYESHA",
+  "আয়েশা": "AYESHA",
+  "খান": "KHAN",
+  "ইসলাম": "ISLAM",
+  "হোসেন": "HOSSAIN",
+  "হোসাইন": "HOSSAIN",
+  "উদ্দিন": "UDDIN",
+  "মিয়া": "MIA",
+  "মিয়া": "MIA",
+  "আহমেদ": "AHMED",
+  "আহমদ": "AHMAD"
+};
+
+// Bengali to Roman transliteration
+const consonants = {
+  "ক": "K", "খ": "KH", "গ": "G", "ঘ": "GH", "ঙ": "NG",
+  "চ": "CH", "ছ": "CHH", "জ": "J", "ঝ": "JH", "ঞ": "N",
+  "ট": "T", "ঠ": "TH", "ড": "D", "ঢ": "DH", "ণ": "N",
+  "ত": "T", "থ": "TH", "দ": "D", "ধ": "DH", "ন": "N",
+  "প": "P", "ফ": "PH", "ব": "B", "ভ": "BH", "ম": "M",
+  "য": "J", "র": "R", "ল": "L", "শ": "SH", "ষ": "SH",
+  "স": "S", "হ": "H", "ড়": "R", "ঢ়": "RH", "য়": "Y",
+  "ৎ": "T"
+};
+
+const independentVowels = {
+  "অ": "O", "আ": "A", "ই": "I", "ঈ": "I",
+  "উ": "U", "ঊ": "U", "ঋ": "RI",
+  "এ": "E", "ঐ": "OI", "ও": "O", "ঔ": "OU"
+};
+
+const vowelSigns = {
+  "া": "A",
+  "ি": "I",
+  "ী": "I",
+  "ু": "U",
+  "ূ": "U",
+  "ৃ": "RI",
+  "ে": "E",
+  "ৈ": "OI",
+  "ো": "O",
+  "ৌ": "OU"
+};
+
+function transliterateWord(word) {
+  if (knownNames[word]) return knownNames[word];
+
+  let result = "";
+  const chars = [...word];
+
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const next = chars[i + 1];
+
+    if (consonants[ch]) {
+      result += consonants[ch];
+
+      if (next && vowelSigns[next]) {
+        result += vowelSigns[next];
+        i++;
+      } else if (next === "্") {
+        i++;
+      } else {
+        // Default inherent vowel: use O for a more natural
+        // Bangla name spelling instead of dropping the vowel.
+        result += "O";
+      }
+    } else if (independentVowels[ch]) {
+      result += independentVowels[ch];
+    } else if (ch === "ং") {
+      result += "NG";
+    } else if (ch === "ঃ") {
+      result += "H";
+    } else if (ch === "ঁ") {
+      result += "N";
+    } else if (ch === "।") {
+      result += "";
+    }
+  }
+
+  return result;
+}
+
+function transliterate(value) {
+  return value
+    .trim()
+    .split(/\s+/)
+    .map(transliterateWord)
+    .join(" ")
+    .replace(/O+/g, "O")
+    .toUpperCase();
+}
+
+function detectScript(value) {
+  return /[\u0980-\u09FF]/.test(value) ? "bn" : "en";
+}
+
 function englishDigits(value) {
   const bn = "০১২৩৪৫৬৭৮৯";
   return value.replace(/[০-৯]/g, d => bn.indexOf(d));
@@ -72,51 +196,6 @@ function formatDate(value) {
   return value;
 }
 
-// Approximate Bengali-to-English spelling.
-// Automatically generated English spellings should be checked.
-function transliterate(value) {
-  const dictionary = {
-    "ঝর্না বেগম": "JHORNA BEGUM",
-    "ইব্রাহীম": "IBRAHIM",
-    "রিনা পারভীন": "RINA PARVIN"
-  };
-
-  const clean = value.trim();
-  if (dictionary[clean]) return dictionary[clean];
-
-  const map = {
-    "অ":"O","আ":"A","ই":"I","ঈ":"I","উ":"U","ঊ":"U",
-    "এ":"E","ঐ":"OI","ও":"O","ঔ":"OU",
-    "ক":"K","খ":"KH","গ":"G","ঘ":"GH","ঙ":"NG",
-    "চ":"CH","ছ":"CHH","জ":"J","ঝ":"JH","ঞ":"N",
-    "ট":"T","ঠ":"TH","ড":"D","ঢ":"DH","ণ":"N",
-    "ত":"T","থ":"TH","দ":"D","ধ":"DH","ন":"N",
-    "প":"P","ফ":"PH","ব":"B","ভ":"BH","ম":"M",
-    "য":"J","র":"R","ল":"L","শ":"SH","ষ":"SH",
-    "স":"S","হ":"H","ড়":"R","ঢ়":"RH","য়":"Y",
-    "া":"A","ি":"I","ী":"I","ু":"U","ূ":"U",
-    "ে":"E","ৈ":"OI","ো":"O","ৌ":"OU",
-    "ং":"NG","ঃ":"H","ঁ":"N","্":""
-  };
-
-  let result = "";
-  for (const char of clean) {
-    if (char === " ") {
-      result += " ";
-    } else if (map[char] !== undefined) {
-      result += map[char];
-    } else {
-      result += char;
-    }
-  }
-
-  return result.replace(/\s+/g, " ").trim().toUpperCase();
-}
-
-function detectScript(value) {
-  return /[\u0980-\u09FF]/.test(value) ? "bn" : "en";
-}
-
 function formatInformation(text) {
   const data = {
     dob: "",
@@ -129,31 +208,31 @@ function formatInformation(text) {
     fatherBn: ""
   };
 
-  const aliases = [
-    { key: "dob", labels: ["Date of Birth", "জন্ম তারিখ", "DOB"] },
-    { key: "nid", labels: ["NID Number", "NID No", "ID NO", "জাতীয় পরিচয়পত্র নম্বর", "জাতীয় পরিচয়পত্র নম্বর"] },
-    { key: "nameEn", labels: ["Name EN"] },
-    { key: "nameBn", labels: ["Name BN"] },
-    { key: "motherEn", labels: ["Mother EN"] },
-    { key: "motherBn", labels: ["Mother BN"] },
-    { key: "fatherEn", labels: ["Father EN"] },
-    { key: "fatherBn", labels: ["Father BN"] },
-    { key: "name", labels: ["নামের নাম", "নাম", "Name"] },
-    { key: "mother", labels: ["মাতার নাম", "মাতা", "Mother's Name", "Mother Name", "Mother"] },
-    { key: "father", labels: ["পিতার নাম", "পিতা", "Father's Name", "Father Name", "Father"] }
+  const labels = [
+    { key: "dob", names: ["Date of Birth", "জন্ম তারিখ", "DOB"] },
+    { key: "nid", names: ["NID Number", "NID No", "ID NO", "জাতীয় পরিচয়পত্র নম্বর", "জাতীয় পরিচয়পত্র নম্বর"] },
+    { key: "nameEn", names: ["Name EN"] },
+    { key: "nameBn", names: ["Name BN"] },
+    { key: "fatherEn", names: ["Father EN"] },
+    { key: "fatherBn", names: ["Father BN"] },
+    { key: "motherEn", names: ["Mother EN"] },
+    { key: "motherBn", names: ["Mother BN"] },
+    { key: "name", names: ["নামের নাম", "নাম", "Name"] },
+    { key: "father", names: ["পিতার নাম", "পিতা", "Father's Name", "Father Name", "Father"] },
+    { key: "mother", names: ["মাতার নাম", "মাতা", "Mother's Name", "Mother Name", "Mother"] }
   ];
 
-  const allLabels = aliases
-    .flatMap(item => item.labels.map(label => ({ ...item, label })))
-    .sort((a, b) => b.label.length - a.label.length);
+  const allLabels = labels
+    .flatMap(item => item.names.map(name => ({ key: item.key, name })))
+    .sort((a, b) => b.name.length - a.name.length);
 
-  const lines = text
-    .replace(/\r/g, "")
+  const lines = text.replace(/\r/g, "")
     .split("\n")
     .map(line => line.trim())
     .filter(Boolean);
 
-  let pendingKey = null;
+  const plainNames = [];
+  let pendingKey = "";
 
   function saveValue(key, value) {
     value = value.trim().replace(/^[：:–—-]\s*/, "");
@@ -178,52 +257,51 @@ function formatInformation(text) {
   for (const line of lines) {
     if (pendingKey) {
       saveValue(pendingKey, line);
-      pendingKey = null;
+      pendingKey = "";
       continue;
     }
 
     let found = false;
 
     for (const item of allLabels) {
-      const escaped = item.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const escaped = item.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const regex = new RegExp("^" + escaped + "(?:\\s*[:：–—-]\\s*|\\s+|$)(.*)$", "i");
       const match = line.match(regex);
 
       if (match) {
         const value = match[1].trim();
-
-        if (value) {
-          saveValue(item.key, value);
-        } else {
-          pendingKey = item.key;
-        }
-
+        if (value) saveValue(item.key, value);
+        else pendingKey = item.key;
         found = true;
         break;
       }
     }
 
-    if (!found && /^\d[\d\s০-৯]{8,}$/.test(line) && !data.nid) {
+    if (!found) {
       const digits = englishDigits(line).replace(/\D/g, "");
-      if (digits.length >= 10) data.nid = digits;
+
+      if (/^\d[\d\s০-৯]{8,}$/.test(line) && digits.length >= 10) {
+        if (!data.nid) data.nid = digits;
+      } else if (!/\d/.test(line) && !/[A-Za-z]/.test(line)) {
+        plainNames.push(line);
+      }
     }
   }
 
-  // Use unlabelled name lines only when no name labels were found.
-  if (!data.nameBn && !data.nameEn && !data.fatherBn &&
-      !data.fatherEn && !data.motherBn && !data.motherEn) {
-    const plainNames = lines.filter(line =>
-      !allLabels.some(item =>
-        new RegExp("^" + item.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(line)
-      ) &&
-      !/\d/.test(line)
-    );
-
-    if (plainNames.length >= 1) data.nameBn = plainNames[0];
-    if (plainNames.length >= 2) data.fatherBn = plainNames[1];
-    if (plainNames.length >= 3) data.motherBn = plainNames[2];
+  // Fill missing names by order, without overwriting explicit labels.
+  if (!data.nameBn && !data.nameEn && plainNames.length) {
+    data.nameBn = plainNames.shift();
   }
 
+  if (!data.fatherBn && !data.fatherEn && plainNames.length) {
+    data.fatherBn = plainNames.shift();
+  }
+
+  if (!data.motherBn && !data.motherEn && plainNames.length) {
+    data.motherBn = plainNames.shift();
+  }
+
+  // Generate approximate English spelling when missing.
   if (!data.nameEn && data.nameBn) data.nameEn = transliterate(data.nameBn);
   if (!data.fatherEn && data.fatherBn) data.fatherEn = transliterate(data.fatherBn);
   if (!data.motherEn && data.motherBn) data.motherEn = transliterate(data.motherBn);
@@ -255,9 +333,13 @@ function createResultRow(field, value) {
 
   copyBtn.addEventListener("click", async () => {
     if (!value) return;
-    await navigator.clipboard.writeText(value);
-    copyBtn.textContent = "Copied!";
-    setTimeout(() => copyBtn.textContent = "Copy", 1200);
+    try {
+      await navigator.clipboard.writeText(value);
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => copyBtn.textContent = "Copy", 1200);
+    } catch {
+      copyBtn.textContent = "Failed";
+    }
   });
 
   row.append(info, copyBtn);
@@ -298,7 +380,7 @@ formatBtn.addEventListener("click", () => {
 
   const data = formatInformation(text);
   showResults(data);
-  statusText.textContent = "তথ্য সাজানো হয়েছে। ফলাফল যাচাই করে নিন।";
+  statusText.textContent = "তথ্য সাজানো হয়েছে। English বানান যাচাই করে নিন।";
 });
 
 copyAllBtn.addEventListener("click", async () => {
@@ -308,7 +390,11 @@ copyAllBtn.addEventListener("click", async () => {
     `${field.label} : ${data[field.key] || ""}`
   ).join("\n");
 
-  await navigator.clipboard.writeText(output);
-  copyAllBtn.textContent = "Copied!";
-  setTimeout(() => copyAllBtn.textContent = "সব তথ্য Copy করুন", 1200);
+  try {
+    await navigator.clipboard.writeText(output);
+    copyAllBtn.textContent = "Copied!";
+    setTimeout(() => copyAllBtn.textContent = "সব তথ্য Copy করুন", 1200);
+  } catch {
+    copyAllBtn.textContent = "Copy করা যায়নি";
+  }
 });
