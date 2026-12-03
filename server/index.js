@@ -1,8 +1,6 @@
 
 import express from "express";
 import multer from "multer";
-import vision from "@google-cloud/vision";
-import { TranslationServiceClient } from "@google-cloud/translate";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -12,11 +10,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 }
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (!file.mimetype.startsWith("image/")) {
+      return cb(new Error("শুধু ছবির ফাইল আপলোড করুন"));
+    }
+    cb(null, true);
+  }
 });
-
-const visionClient = new vision.ImageAnnotatorClient();
-const translationClient = new TranslationServiceClient();
 
 app.use(express.static(path.join(__dirname, "../client")));
 
@@ -26,97 +27,163 @@ function clean(s = "") {
 
 function dateFormat(s = "") {
   const months = {
-    jan:1, january:1, feb:2, february:2,
-    mar:3, march:3, apr:4, april:4,
-    may:5, jun:6, july:7, jul:7,
-    aug:8, august:8, sep:9, september:9,
-    oct:10, october:10, nov:11, november:11,
-    dec:12, december:12
+    jan: 1, january: 1,
+    feb: 2, february: 2,
+    mar: 3, march: 3,
+    apr: 4, april: 4,
+    may: 5,
+    jun: 6, june: 6,
+    jul: 7, july: 7,
+    aug: 8, august: 8,
+    sep: 9, september: 9,
+    oct: 10, october: 10,
+    nov: 11, november: 11,
+    dec: 12, december: 12
   };
 
-  const m = clean(s).match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/i);
+  const value = clean(s);
+  const match = value.match(
+    /^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/i
+  );
 
-  if (m && months[m[2].toLowerCase()]) {
-    return `${Number(m[1])}/${months[m[2].toLowerCase()]}/${m[3]}`;
+  if (match && months[match[2].toLowerCase()]) {
+    return `${Number(match[1])}/${months[match[2].toLowerCase()]}/${match[3]}`;
   }
-  return clean(s);
+
+  return value;
 }
 
-async function translate(text) {
-  if (!text || !/[\u0980-\u09FF]/.test(text)) return text;
+function findField(lines, patterns) {
+  for (let i = 0; i < lines.length; i++) {
+    for (const pattern of patterns) {
+      if (pattern.test(lines[i])) {
+        const value = clean(lines[i].replace(pattern, ""));
+        if (value) return value;
 
-  const project = process.env.GOOGLE_CLOUD_PROJECT;
-  if (!project) return "";
-
-  const [result] = await translationClient.translateText({
-    parent: `projects/${project}/locations/global`,
-    contents: [text],
-    mimeType: "text/plain",
-    sourceLanguageCode: "bn",
-    targetLanguageCode: "en"
-  });
-
-  return clean(result.translations[0].translatedText);
+        if (lines[i + 1]) return lines[i + 1];
+      }
+    }
+  }
+  return "";
 }
 
 app.post("/api/extract", upload.single("image"), async (req, res) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: "ছবি আপলোড করুন" });
+      return res.status(400).json({
+        error: "NID-এর ছবি আপলোড করুন"
+      });
     }
 
-    const [result] = await visionClient.documentTextDetection({
-      image: { content: req.file.buffer }
-    });
+    const apiKey = process.env.GOOGLE_VISION_API_KEY;
 
-    const text = result.fullTextAnnotation?.text || "";
+    if (!apiKey) {
+      return res.status(500).json({
+        error: "Google Vision API Key সেট করা হয়নি"
+      });
+    }
+
+    const imageBase64 = req.file.buffer.toString("base64");
+
+    const response = await fetch(
+      `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          requests: [
+            {
+              image: {
+                content: imageBase64
+              },
+              features: [
+                {
+                  type: "DOCUMENT_TEXT_DETECTION"
+                }
+              ]
+            }
+          ]
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || data.responses?.[0]?.error) {
+      console.error("Vision API error:", data.error || data.responses?.[0]?.error);
+
+      return res.status(502).json({
+        error: "Google Vision OCR কাজ করেনি। API Key, Billing ও API চালু আছে কি না পরীক্ষা করুন।"
+      });
+    }
+
+    const result = data.responses?.[0];
+    const text = result?.fullTextAnnotation?.text || "";
 
     if (!text) {
-      return res.status(422).json({ error: "লেখা পাওয়া যায়নি" });
+      return res.status(422).json({
+        error: "ছবিতে কোনো লেখা পাওয়া যায়নি"
+      });
     }
 
-    const lines = text.split(/\r?\n/).map(clean).filter(Boolean);
+    const lines = text
+      .split(/\r?\n/)
+      .map(clean)
+      .filter(Boolean);
 
-    function find(label) {
-      const i = lines.findIndex(x => label.test(x));
-      if (i < 0) return "";
-      return clean(lines[i].replace(label, "")) || lines[i + 1] || "";
-    }
-
-    const name = find(/^name\s*[:：-]?/i);
-    const father = find(/^(father'?s?\s*name|পিতার?\s*নাম)\s*[:：-]?/i);
-    const mother = find(/^(mother'?s?\s*name|মাতার?\s*নাম)\s*[:：-]?/i);
-
-    const nidLine = text.match(/\b\d[\d\s-]{8,19}\d\b/);
-    const dobLine = text.match(/\b\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}\b/);
-
-    const nid = nidLine ? nidLine[0].replace(/[\s-]/g, "") : "";
-    const dob = dateFormat(dobLine ? dobLine[0] : "");
-
-    const [fatherEn, motherEn] = await Promise.all([
-      translate(father),
-      translate(mother)
+    const name = findField(lines, [
+      /^নাম\s*[:：-]?\s*/i,
+      /^name\s*[:：-]?\s*/i
     ]);
+
+    const father = findField(lines, [
+      /^পিতার?\s*নাম\s*[:：-]?\s*/i,
+      /^father'?s?\s*name\s*[:：-]?\s*/i
+    ]);
+
+    const mother = findField(lines, [
+      /^মাতার?\s*নাম\s*[:：-]?\s*/i,
+      /^mother'?s?\s*name\s*[:：-]?\s*/i
+    ]);
+
+    const nidMatch = text.match(
+      /(?:\d[\d\s-]{8,19}\d)/
+    );
+
+    const dobMatch = text.match(
+      /\b\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}\b/
+    );
+
+    const nid = nidMatch
+      ? nidMatch[0].replace(/[\s-]/g, "")
+      : "";
+
+    const dob = dateFormat(dobMatch ? dobMatch[0] : "");
 
     res.json({
       fields: {
         name,
         fatherBn: father,
-        fatherEn,
+        fatherEn: "",
         motherBn: mother,
-        motherEn,
+        motherEn: "",
         nid,
         dob
-      }
+      },
+      rawText: text
     });
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "ছবি প্রসেস করা যায়নি" });
+    console.error("OCR processing error:", error.message);
+
+    res.status(500).json({
+      error: "ছবি প্রসেস করা যায়নি। আবার চেষ্টা করুন।"
+    });
   }
 });
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
-
