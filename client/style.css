@@ -1,0 +1,150 @@
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, "Noto Sans Bengali", sans-serif;
+  background: #f1f5f9;
+  color: #172033;
+  padding: 20px;
+}
+
+.container {
+  max-width: 650px;
+  margin: 25px auto;
+  background: white;
+  padding: 25px;
+  border-radius: 18px;
+  box-shadow: 0 5px 25px rgba(0,0,0,0.08);
+}
+
+header {
+  text-align: center;
+  background: #075e45;
+  color: white;
+  padding: 25px 12px;
+  border-radius: 14px;
+  margin-bottom: 25px;
+}
+
+header h1 {
+  font-size: 25px;
+  margin-bottom: 10px;
+}
+
+header p {
+  font-size: 15px;
+}
+
+h2 {
+  font-size: 20px;
+  margin-bottom: 18px;
+}
+
+.upload-box {
+  background: #f0fdf4;
+  border: 2px dashed #16a34a;
+  border-radius: 14px;
+  padding: 22px;
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+input[type="file"] {
+  width: 100%;
+  margin: 15px 0;
+  padding: 12px;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+button {
+  background: #087b55;
+  color: white;
+  border: none;
+  padding: 13px 18px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+button:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+.field {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 15px;
+}
+
+label {
+  display: block;
+  font-weight: bold;
+  margin: 8px 0;
+  color: #334155;
+}
+
+.field input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 16px;
+  background: white;
+  color: #111827;
+}
+
+#copyAll {
+  width: 100%;
+  background: #1d4ed8;
+  padding: 16px;
+  font-size: 17px;
+}
+
+#status {
+  margin-top: 15px;
+  font-size: 14px;
+  color: #166534;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+  margin-top: 30px;
+  line-height: 1.8;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 480px) {
+  body {
+    padding: 10px;
+  }
+
+  .container {
+    margin: 10px auto;
+    padding: 15px;
+  }
+
+  header h1 {
+    font-size: 21px;
+  }
+}
