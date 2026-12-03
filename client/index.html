@@ -5,12 +5,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#064e37">
-  <title>SANJID | NID Formatter</title>
+  <meta name="description" content="Smart NID Information Formatter by Sanjid">
+  <title>SANJID | Smart NID Formatter</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <div class="container">
+  <main class="container">
 
     <header class="header">
       <div class="brand">SANJID</div>
@@ -20,21 +21,24 @@
 
     <section class="input-card">
       <h2>✍️ NID Information Input</h2>
-      <p>একসাথে সকল তথ্য লিখুন অথবা Paste করুন</p>
+      <p>আপনার তথ্য এখানে লিখুন অথবা Paste করুন</p>
 
       <textarea
         id="inputText"
-        placeholder="উদাহরণ:
+        placeholder="এখানে তথ্য Paste করুন...
 
-সুলতানা
-আলী মতবর
-হালিমা বেগম
-Date of Birth 01 Mar 1990
-NID No
-688 403 8784"
+নাম: [বাংলা নাম]
+পিতা: [বাবার নাম]
+মাতা: [মায়ের নাম]
+Date of Birth: [জন্মতারিখ]
+ID Number: [কাল্পনিক নম্বর]"
+        spellcheck="false"
       ></textarea>
 
-      <button id="formatBtn">✦ Format Information</button>
+      <button id="formatBtn" type="button">
+        ✦ Format Information
+      </button>
+
       <p id="status">আপনার তথ্য এখানে লিখুন</p>
     </section>
 
@@ -46,7 +50,7 @@ NID No
 
       <div id="resultList"></div>
 
-      <button id="copyAllBtn" class="copy-all">
+      <button id="copyAllBtn" class="copy-all" type="button">
         সব তথ্য Copy করুন
       </button>
     </section>
@@ -56,7 +60,7 @@ NID No
       <p>Powered by <b>SANJID</b> ♥</p>
     </footer>
 
-  </div>
+  </main>
 
   <script src="app.js"></script>
 </body>
