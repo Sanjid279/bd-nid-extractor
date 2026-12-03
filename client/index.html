@@ -1,55 +1,80 @@
-
 <!DOCTYPE html>
 <html lang="bn">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BD NID Text Extractor</title>
+  <meta name="theme-color" content="#102c27">
+  <title>SANJID | NID Text Extractor</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="container">
-    <header>
-      <h1>BD NID Text Extractor</h1>
-      <p>ছবি থেকে NID-এর তথ্য বের করুন</p>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">SANJID</div>
+      <div class="brand-sub">SMART NID TEXT EXTRACTOR</div>
     </header>
 
-    <section class="upload-card">
-      <h2>ছবি Upload করুন</h2>
-      <input type="file" id="imageInput" accept="image/*">
-      <button id="extractBtn" disabled>তথ্য বের করুন</button>
-      <p id="status">প্রথমে একটি ছবি নির্বাচন করুন</p>
-    </section>
+    <main>
+      <section class="hero">
+        <span class="tag">FREE OCR TOOL</span>
+        <h1>NID Text Extractor</h1>
+        <p>ছবি থেকে সহজেই NID-এর তথ্য বের করুন</p>
+      </section>
 
-    <section id="results" hidden>
-      <h2>প্রাপ্ত তথ্য</h2>
+      <section class="card">
+        <h2>ছবি Upload করুন</h2>
+        <p class="hint">আপনার NID-এর পরিষ্কার ছবি নির্বাচন করুন</p>
 
-      <label>নাম</label>
-      <input id="name" type="text">
+        <label class="upload-box" for="imageInput">
+          <span class="upload-icon">↑</span>
+          <strong>ছবি নির্বাচন করুন</strong>
+          <span id="fileName">JPG, PNG অথবা JPEG</span>
+          <input type="file" id="imageInput" accept="image/*">
+        </label>
 
-      <label>পিতার নাম (বাংলা)</label>
-      <input id="fatherBn" type="text">
+        <button id="extractBtn" disabled>
+          তথ্য বের করুন
+        </button>
 
-      <label>পিতার নাম (English)</label>
-      <input id="fatherEn" type="text">
+        <p id="status">প্রথমে একটি ছবি নির্বাচন করুন</p>
+      </section>
 
-      <label>মাতার নাম (বাংলা)</label>
-      <input id="motherBn" type="text">
+      <section id="results" class="card results" hidden>
+        <h2>প্রাপ্ত তথ্য</h2>
+        <p class="hint">প্রয়োজনে তথ্য সংশোধন করে নিন</p>
 
-      <label>মাতার নাম (English)</label>
-      <input id="motherEn" type="text">
+        <label>নাম</label>
+        <input id="name" type="text" placeholder="নাম">
 
-      <label>NID Number</label>
-      <input id="nid" type="text">
+        <label>পিতার নাম (বাংলা)</label>
+        <input id="fatherBn" type="text">
 
-      <label>জন্ম তারিখ</label>
-      <input id="dob" type="text">
+        <label>পিতার নাম (English)</label>
+        <input id="fatherEn" type="text">
 
-      <button onclick="copyAll()">সব তথ্য Copy করুন</button>
-    </section>
+        <label>মাতার নাম (বাংলা)</label>
+        <input id="motherBn" type="text">
 
-    <footer>আপনার তথ্য যাচাই করে ব্যবহার করুন।</footer>
-  </main>
+        <label>মাতার নাম (English)</label>
+        <input id="motherEn" type="text">
+
+        <label>NID Number</label>
+        <input id="nid" type="text">
+
+        <label>জন্ম তারিখ</label>
+        <input id="dob" type="text">
+
+        <button id="copyBtn" onclick="copyAll()">
+          সব তথ্য Copy করুন
+        </button>
+      </section>
+    </main>
+
+    <footer>
+      <strong>SANJID</strong> · Smart NID Extractor
+      <p>আপনার ব্যক্তিগত তথ্য নিরাপদ রাখুন</p>
+    </footer>
+  </div>
 
   <script src="app.js"></script>
 </body>
