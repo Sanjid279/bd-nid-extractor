@@ -30,7 +30,7 @@ const copyAllBtn = document.getElementById("copyAllBtn");
 
 let latestData = null;
 
-// Clear button: Format button-এর পাশে থাকবে
+// Action buttons
 const actionRow = document.createElement("div");
 actionRow.style.cssText =
   "display:flex;gap:10px;width:100%;margin-top:16px;";
@@ -38,8 +38,7 @@ actionRow.style.cssText =
 formatBtn.parentNode.insertBefore(actionRow, formatBtn);
 actionRow.appendChild(formatBtn);
 
-formatBtn.style.cssText =
-  "flex:1;width:50%;margin-top:0;";
+formatBtn.style.cssText = "flex:1;width:50%;margin-top:0;";
 
 const clearBtn = document.createElement("button");
 clearBtn.id = "clearBtn";
@@ -61,7 +60,7 @@ clearBtn.style.cssText = `
 
 actionRow.appendChild(clearBtn);
 
-// Bengali to English known spellings
+// Bengali to English dictionary
 const knownWords = {
   "করম": "KOROM",
   "রহিম": "ROHIM",
@@ -108,7 +107,7 @@ const knownWords = {
   "আক্কাছ": "AKKAS",
   "আক্কাস": "AKKAS",
   "রাবেয়া": "RABEYA",
-  "রাবেয়া": "RABEYA"
+  "রাবেয়া": "RABEYA",
   "মোছা.": "MST",
   "মোছাঃ": "MST",
   "মোছা": "MST",
@@ -181,18 +180,14 @@ function transliterate(value) {
 }
 
 function normalizeName(value) {
-  return value
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
 function namesMatch(english, bangla) {
   if (!english || !bangla) return false;
 
-  const expected = normalizeName(transliterate(bangla));
-  const actual = normalizeName(english);
-
-  return expected !== "" && actual === expected;
+  return normalizeName(english) ===
+    normalizeName(transliterate(bangla));
 }
 
 function detectScript(value) {
@@ -262,7 +257,6 @@ function looksLikeDate(line) {
 
 function findNid(line) {
   const digits = englishDigits(line).replace(/\D/g, "");
-
   return [10, 13, 17].includes(digits.length) ? digits : "";
 }
 
@@ -282,16 +276,12 @@ function emptyData() {
 const labelList = [
   { key:"dob", names:["Date of Birth", "জন্ম তারিখ", "জন্মতারিখ", "DOB"] },
   { key:"nid", names:["NID Number", "NID No", "ID Number", "ID No", "জাতীয় পরিচয়পত্র নম্বর", "জাতীয় পরিচয়পত্র নম্বর"] },
-
   { key:"nameEn", names:["Name EN", "English Name"] },
   { key:"nameBn", names:["Name BN", "বাংলা নাম"] },
-
   { key:"fatherEn", names:["Father EN", "Father English"] },
   { key:"fatherBn", names:["Father BN", "পিতার বাংলা নাম"] },
-
   { key:"motherEn", names:["Mother EN", "Mother English"] },
   { key:"motherBn", names:["Mother BN", "মাতার বাংলা নাম"] },
-
   { key:"father", names:["পিতার নাম", "পিতা", "বাবার নাম", "বাবা", "Father's Name", "Father Name", "Father"] },
   { key:"mother", names:["মাতার নাম", "মাতা", "মায়ের নাম", "মায়ের নাম", "মা", "Mother's Name", "Mother Name", "Mother"] },
   { key:"name", names:["নাম", "Name"] }
@@ -319,7 +309,6 @@ function formatInformation(rawText) {
 
   function saveValue(key, value) {
     value = value.trim().replace(/^[：:–—-]\s*/, "");
-
     if (!value || value === "-") return;
 
     if (key === "dob") {
@@ -353,12 +342,6 @@ function formatInformation(rawText) {
     if (line === "-") continue;
 
     if (pendingKey) {
-      if (looksLikeDate(line) || findNid(line)) {
-        saveValue(pendingKey, line);
-        pendingKey = "";
-        continue;
-      }
-
       saveValue(pendingKey, line);
       pendingKey = "";
       continue;
@@ -413,7 +396,7 @@ function formatInformation(rawText) {
     }
   }
 
-  // Unlabeled Bangla names: person, father, mother
+  // Unlabeled Bengali names: person, father, mother
   const bnTargets = ["nameBn", "fatherBn", "motherBn"];
 
   for (const key of bnTargets) {
@@ -422,7 +405,7 @@ function formatInformation(rawText) {
     }
   }
 
-  // Unlabeled English names: accept only matching names
+  // Accept English names only if they match Bengali names
   const namePairs = [
     ["nameEn", "nameBn"],
     ["fatherEn", "fatherBn"],
@@ -441,7 +424,7 @@ function formatInformation(rawText) {
     }
   }
 
-  // Generate English names when no matching English name exists
+  // Generate English names if no matching English name exists
   if (!data.nameEn && data.nameBn) {
     data.nameEn = transliterate(data.nameBn);
   }
