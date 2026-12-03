@@ -109,6 +109,10 @@ const knownWords = {
   "আক্কাস": "AKKAS",
   "রাবেয়া": "RABEYA",
   "রাবেয়া": "RABEYA"
+  "মোছা.": "MST",
+  "মোছাঃ": "MST",
+  "মোছা": "MST",
+  "মোসা": "MST"
 };
 
 const consonants = {
