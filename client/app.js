@@ -1,4 +1,3 @@
-
 const fields = [
   { key: "dob", label: "Date of Birth" },
   { key: "nid", label: "NID No" },
@@ -10,17 +9,6 @@ const fields = [
   { key: "fatherBn", label: "Father BN" }
 ];
 
-const groups = [
-  {
-    title: "Personal Information",
-    keys: ["dob", "nid", "nameEn", "nameBn"]
-  },
-  {
-    title: "Parents Information",
-    keys: ["motherEn", "motherBn", "fatherEn", "fatherBn"]
-  }
-];
-
 const inputText = document.getElementById("inputText");
 const formatBtn = document.getElementById("formatBtn");
 const resultCard = document.getElementById("resultCard");
@@ -29,36 +17,46 @@ const statusText = document.getElementById("status");
 const copyAllBtn = document.getElementById("copyAllBtn");
 
 let latestData = null;
+let latestOutputFields = fields;
 
-// Action buttons
-const actionRow = document.createElement("div");
-actionRow.style.cssText =
-  "display:flex;gap:10px;width:100%;margin-top:16px;";
+// Three format buttons + Paste + Clear
+const buttonArea = document.createElement("div");
+buttonArea.style.cssText =
+  "display:flex;flex-wrap:wrap;gap:9px;width:100%;margin-top:15px;";
 
-formatBtn.parentNode.insertBefore(actionRow, formatBtn);
-actionRow.appendChild(formatBtn);
+formatBtn.parentNode.insertBefore(buttonArea, formatBtn);
+formatBtn.remove();
 
-formatBtn.style.cssText = "flex:1;width:50%;margin-top:0;";
+function makeActionButton(id, text, background, color) {
+  const button = document.createElement("button");
+  button.id = id;
+  button.type = "button";
+  button.textContent = text;
+  button.style.cssText =
+    `flex:1 1 145px;min-height:46px;padding:12px 10px;border:0;border-radius:11px;background:${background};color:${color};font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;`;
+  buttonArea.appendChild(button);
+  return button;
+}
 
-const clearBtn = document.createElement("button");
-clearBtn.id = "clearBtn";
-clearBtn.type = "button";
-clearBtn.textContent = "✕ Clear All";
-clearBtn.style.cssText = `
-  flex:1;
-  width:50%;
-  padding:13px;
-  border:1px solid #e3caca;
-  border-radius:11px;
-  background:#fff5f5;
-  color:#b42318;
-  font-family:inherit;
-  font-size:15px;
-  font-weight:700;
-  cursor:pointer;
-`;
+const selfNidBtn = makeActionButton(
+  "selfNidBtn", "নিজ NID", "#087a50", "#ffffff"
+);
 
-actionRow.appendChild(clearBtn);
+const otherNidBtn = makeActionButton(
+  "otherNidBtn", "অন্য NID", "#1769aa", "#ffffff"
+);
+
+const birthBtn = makeActionButton(
+  "birthBtn", "জন্ম নিবন্ধন", "#6941c6", "#ffffff"
+);
+
+const pasteBtn = makeActionButton(
+  "pasteBtn", "📋 Paste", "#e8f2ed", "#075b3d"
+);
+
+const clearBtn = makeActionButton(
+  "clearBtn", "✕ Clear All", "#fff0f0", "#b42318"
+);
 
 // Bengali to English dictionary
 const knownWords = {
@@ -396,7 +394,6 @@ function formatInformation(rawText) {
     }
   }
 
-  // Unlabeled Bengali names: person, father, mother
   const bnTargets = ["nameBn", "fatherBn", "motherBn"];
 
   for (const key of bnTargets) {
@@ -405,7 +402,6 @@ function formatInformation(rawText) {
     }
   }
 
-  // Accept English names only if they match Bengali names
   const namePairs = [
     ["nameEn", "nameBn"],
     ["fatherEn", "fatherBn"],
@@ -424,7 +420,6 @@ function formatInformation(rawText) {
     }
   }
 
-  // Generate English names if no matching English name exists
   if (!data.nameEn && data.nameBn) {
     data.nameEn = transliterate(data.nameBn);
   }
@@ -439,6 +434,117 @@ function formatInformation(rawText) {
 
   return data;
 }
+
+function readLabeledValue(lines, label) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(
+    "^\\s*" + escaped + "\\s*(?::|：)?\\s*(.*)$",
+    "i"
+  );
+
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(regex);
+
+    if (match) {
+      if (match[1].trim()) {
+        return match[1].trim().replace(/^[：:–—-]\s*/, "");
+      }
+
+      for (let j = i + 1; j < lines.length; j++) {
+        if (lines[j].trim()) {
+          return lines[j].trim().replace(/^[：:–—-]\s*/, "");
+        }
+      }
+    }
+  }
+
+  return "";
+}
+
+function formatBirthRegistration(rawText) {
+  const lines = rawText
+    .replace(/\r/g, "")
+    .split("\n")
+    .map(x => x.trim())
+    .filter(Boolean);
+
+  const data = emptyData();
+
+  const registrationRaw = readLabeledValue(
+    lines, "Birth Registration Number"
+  );
+  data.nid = englishDigits(registrationRaw).replace(/\D/g, "");
+
+  const dobRaw = readLabeledValue(lines, "Date of Birth");
+  data.dob = formatDate(dobRaw) || dobRaw;
+
+  data.motherBn = readLabeledValue(lines, "মাতা");
+  data.fatherBn = readLabeledValue(lines, "পিতা");
+
+  let banglaNameStart = -1;
+  const englishNameStart = lines.findIndex(line =>
+    /^Name\s*(?::|：)?\s*$/i.test(line)
+  );
+
+  for (let i = 0; i < lines.length; i++) {
+    if (/^নাম\s*(?::|：)?\s*$/.test(lines[i])) {
+      banglaNameStart = i + 1;
+      break;
+    }
+  }
+
+  if (banglaNameStart !== -1) {
+    const stop = englishNameStart > banglaNameStart
+      ? englishNameStart
+      : lines.length;
+
+    for (let i = banglaNameStart; i < stop; i++) {
+      if (
+        detectScript(lines[i]) === "bn" &&
+        !/^(মাতা|পিতা|মাতার জাতীয়তা|পিতার জাতীয়তা)$/.test(lines[i])
+      ) {
+        data.nameBn = lines[i].replace(/^[:：]\s*/, "").trim();
+        break;
+      }
+    }
+  }
+
+  data.nameEn = readLabeledValue(lines, "Name");
+
+  if (data.nameEn && !/[A-Za-z]/.test(data.nameEn)) {
+    data.nameEn = "";
+  }
+
+  if (!data.nameEn && data.nameBn) {
+    data.nameEn = transliterate(data.nameBn);
+  }
+
+  if (data.nameEn) {
+    data.nameEn = data.nameEn.toUpperCase();
+  }
+
+  return data;
+}
+
+const selfFields = fields;
+
+const otherFields = [
+  { key: "nid", label: "NID Number" },
+  { key: "dob", label: "Date of Birth" },
+  { key: "motherBn", label: "Mother Name (Bangla)" },
+  { key: "fatherBn", label: "Father Name (Bangla)" },
+  { key: "nameEn", label: "Name (English)" },
+  { key: "nameBn", label: "Name (Bangla)" }
+];
+
+const birthFields = [
+  { key: "nid", label: "Birth Registration Number" },
+  { key: "dob", label: "Date of Birth" },
+  { key: "motherBn", label: "Mother Name (Bangla)" },
+  { key: "fatherBn", label: "Father Name (Bangla)" },
+  { key: "nameEn", label: "Name (English)" },
+  { key: "nameBn", label: "Name (Bangla)" }
+];
 
 function createResultRow(field, value) {
   const row = document.createElement("div");
@@ -469,7 +575,9 @@ function createResultRow(field, value) {
     try {
       await navigator.clipboard.writeText(value);
       copyBtn.textContent = "Copied!";
-      setTimeout(() => copyBtn.textContent = "Copy", 1200);
+      setTimeout(() => {
+        copyBtn.textContent = "Copy";
+      }, 1200);
     } catch {
       copyBtn.textContent = "Failed";
     }
@@ -479,52 +587,85 @@ function createResultRow(field, value) {
   return row;
 }
 
-function showResults(data) {
+function showResults(data, outputFields) {
   resultList.innerHTML = "";
 
-  groups.forEach(group => {
-    const section = document.createElement("div");
-    section.className = "result-group";
+  const section = document.createElement("div");
+  section.className = "result-group";
 
-    const heading = document.createElement("h3");
-    heading.className = "result-group-title";
-    heading.textContent = group.title;
+  const heading = document.createElement("h3");
+  heading.className = "result-group-title";
+  heading.textContent = "Formatted Information";
 
-    section.appendChild(heading);
+  section.appendChild(heading);
 
-    group.keys.forEach(key => {
-      const field = fields.find(item => item.key === key);
-      section.appendChild(createResultRow(field, data[key]));
-    });
-
-    resultList.appendChild(section);
+  outputFields.forEach(field => {
+    section.appendChild(
+      createResultRow(field, data[field.key])
+    );
   });
 
+  resultList.appendChild(section);
   resultCard.hidden = false;
 }
 
-formatBtn.addEventListener("click", () => {
+function runFormat(mode) {
   const rawText = inputText.value.trim();
 
   if (!rawText) {
     statusText.textContent = "আগে তথ্য লিখুন অথবা Paste করুন";
+    inputText.focus();
     return;
   }
 
-  latestData = formatInformation(rawText);
-  showResults(latestData);
+  if (mode === "birth") {
+    latestData = formatBirthRegistration(rawText);
+    latestOutputFields = birthFields;
+  } else if (mode === "other") {
+    latestData = formatInformation(rawText);
+    latestOutputFields = otherFields;
+  } else {
+    latestData = formatInformation(rawText);
+    latestOutputFields = selfFields;
+  }
+
+  showResults(latestData, latestOutputFields);
 
   statusText.textContent =
     "তথ্য সাজানো হয়েছে। অনুগ্রহ করে ফলাফল যাচাই করুন।";
+}
+
+selfNidBtn.addEventListener("click", () => runFormat("self"));
+otherNidBtn.addEventListener("click", () => runFormat("other"));
+birthBtn.addEventListener("click", () => runFormat("birth"));
+
+pasteBtn.addEventListener("click", async () => {
+  try {
+    const pasted = await navigator.clipboard.readText();
+
+    if (!pasted) {
+      statusText.textContent =
+        "Clipboard-এ কোনো লেখা পাওয়া যায়নি";
+      return;
+    }
+
+    inputText.value = pasted;
+    inputText.focus();
+    statusText.textContent = "তথ্য Paste হয়েছে";
+  } catch (error) {
+    statusText.textContent =
+      "Paste অনুমতি পাওয়া যায়নি। ইনপুট বক্সে Ctrl+V ব্যবহার করুন।";
+  }
 });
 
 copyAllBtn.addEventListener("click", async () => {
   if (!latestData) {
-    statusText.textContent = "আগে Format Information চাপুন";
+    statusText.textContent =
+      "আগে একটি Format বাটনে চাপুন";
     return;
   }
 
-  const output = fields.map(field =>
+  const output = latestOutputFields.map(field =>
     `${field.label} : ${latestData[field.key] || ""}`
   ).join("\n");
 
@@ -536,17 +677,19 @@ copyAllBtn.addEventListener("click", async () => {
       copyAllBtn.textContent = "সব তথ্য Copy করুন";
     }, 1200);
   } catch {
-    statusText.textContent = "Copy করা যায়নি। আবার চেষ্টা করুন।";
+    statusText.textContent =
+      "Copy করা যায়নি। আবার চেষ্টা করুন।";
   }
 });
 
-// Clear input and result
 clearBtn.addEventListener("click", () => {
   inputText.value = "";
   resultList.innerHTML = "";
   resultCard.hidden = true;
   latestData = null;
+  latestOutputFields = selfFields;
 
   statusText.textContent = "সব তথ্য পরিষ্কার করা হয়েছে";
   copyAllBtn.textContent = "সব তথ্য Copy করুন";
+  inputText.focus();
 });
