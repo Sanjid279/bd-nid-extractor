@@ -49,13 +49,13 @@ function digits(value){
     .replace(/[০-৯]/g, d => String(bnDigits.indexOf(d)))
     .replace(/[٠-٩]/g, d => String(arDigits.indexOf(d)));
 }
-function cleanLine(s){return String(s ?? "").replace(/\u200c|\u200d/g,"").replace(/\s+/g," ").trim();}
+function cleanLine(s){return String(s ?? "").normalize("NFC").replace(/\u200c|\u200d/g,"").replace(/\s+/g," ").trim();}
 function hasBangla(s){return /[\u0980-\u09FF]/.test(s);}
 function isLabel(s){
   const t=cleanLine(s).replace(/[：ঃ:–—-]+$/,"").trim().toLowerCase();
   return !t || /^(?:নাম|পিতা|পিতার নাম|মাতা|মাতার নাম|father|father name|father's name|mother|mother name|mother's name|name|জন্ম তারিখ|জন্মতারিখ|date of birth|dob|birth registration number|জন্ম নিবন্ধন নম্বর|সিতার নাম|সিভার জন্ম নিবন্ধন নম্বর|পিতার জাতীয় পরিচয়পত্র নম্বর|পিতার জাতীয় পরিচয়পত্র নম্বর|মাতার জাতীয় পরিচয়পত্র নম্বর|মাতার জাতীয় পরিচয়পত্র নম্বর|মাতার জন্ম নিবন্ধন নম্বর|পিতার জন্ম নিবন্ধন নম্বর|জাতীয় পরিচয়পত্র নম্বর|জাতীয় পরিচয়পত্র নম্বর|জাতীয়তা|জাতীয়তা|nationality|sex|লিঙ্গ|জন্মস্থান|জন্ম স্থান|স্থায়ী ঠিকানা|স্থায়ী ঠিকানা|permanent address|present address|in word|কথায়|কথায়|নিবন্ধনের তারিখ|date of registration|date of issuance|সনদ প্রদানের তারিখ|সনদ ইস্যুর তারিখ)$/i.test(t);
 }
-function emptyData(){return {dob:"",nid:"",nameEn:"",nameBn:"",motherEn:"",motherBn:"",fatherEn:"",fatherBn:""};}
+function emptyData(){return {dob:"",nid:"",nameEn:"",nameBn:"",motherEn:"",motherBn:"",fatherEn:"",fatherBn:"",warnings:[]};}
 
 const words = {
  "মোঃ":"MD","মো:":"MD","মো.":"MD","মোহাম্মদ":"MOHAMMAD","মোসাঃ":"MST","মোসা:":"MST","মোসা":"MST",
@@ -75,17 +75,33 @@ const words = {
 const consonants={"ক":"K","খ":"KH","গ":"G","ঘ":"GH","ঙ":"NG","চ":"CH","ছ":"CHH","জ":"J","ঝ":"JH","ঞ":"N","ট":"T","ঠ":"TH","ড":"D","ঢ":"DH","ণ":"N","ত":"T","থ":"TH","দ":"D","ধ":"DH","ন":"N","প":"P","ফ":"F","ব":"B","ভ":"BH","ম":"M","য":"J","র":"R","ল":"L","শ":"SH","ষ":"SH","স":"S","হ":"H","ড়":"R","ঢ়":"RH","য়":"Y"};
 const vowels={"অ":"O","আ":"A","ই":"I","ঈ":"I","উ":"U","ঊ":"U","ঋ":"RI","এ":"E","ঐ":"OI","ও":"O","ঔ":"OU"};
 const signs={"া":"A","ি":"I","ী":"I","ু":"U","ূ":"U","ৃ":"RI","ে":"E","ৈ":"OI","ো":"O","ৌ":"OU"};
+const wordsNFC={};
+for(const k of Object.keys(words)) wordsNFC[k.normalize("NFC")]=words[k];
+wordsNFC["মো"]="MD";
+function lookupWord(w){
+  if(wordsNFC[w]) return wordsNFC[w];
+  const t=w.replace(/[।,;:()[\]]+$/g,"").replace(/^[।,;:()[\]]+/g,"");
+  if(wordsNFC[t]) return wordsNFC[t];
+  const t2=t.replace(/[.:ঃ]+$/g,"");
+  return wordsNFC[t2]||"";
+}
 function transliterateWord(word){
-  const w=word.replace(/[।,;:()[\]]/g,"");
-  if(words[w]) return words[w];
-  let out="",chars=[...w];
+  const raw=word.normalize("NFC");
+  const hit=lookupWord(raw);
+  if(hit) return hit;
+  const w=raw.replace(/[।,;:()[\]]/g,"")
+    .replace(/\u09DC/g,"\u09A1\u09BC").replace(/\u09DD/g,"\u09A2\u09BC").replace(/\u09DF/g,"\u09AF\u09BC");
+  let out="";const chars=[...w];
   for(let i=0;i<chars.length;i++){
-    const c=chars[i],n=chars[i+1];
+    const c=chars[i];
     if(consonants[c]){
-      out+=consonants[c];
-      if(signs[n]){out+=signs[n];i++;}
-      else if(n==="্"){i++;}
-      else if(n && consonants[n]) out+="O";
+      let base=consonants[c];
+      if(chars[i+1]==="়"){base=({"ড":"R","ঢ":"RH","য":"Y"})[c]||base;i++;}
+      out+=base;
+      const nn=chars[i+1];
+      if(signs[nn]){out+=signs[nn];i++;}
+      else if(nn==="্"){i++;}
+      else if(nn&&consonants[nn]) out+="O";
     }else if(vowels[c]) out+=vowels[c];
     else if(c==="ং") out+="NG";
     else if(c==="ঃ") out+="H";
@@ -97,10 +113,30 @@ function transliterate(s){
   return cleanLine(s).split(/\s+/).map(transliterateWord).filter(Boolean).join(" ").toUpperCase();
 }
 function normalizeEnglish(s){return cleanLine(s).toUpperCase().replace(/[^A-Z]/g,"");}
+function skeleton(s){
+  return normalizeEnglish(s).replace(/PH/g,"F").replace(/Z/g,"J").replace(/Q/g,"K").replace(/W/g,"B")
+    .replace(/[AEIOUYH]/g,"").replace(/(.)\1+/g,"$1");
+}
+function editDistance(a,b){
+  const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  let prev=Array.from({length:n+1},(_,i)=>i);
+  for(let i=1;i<=m;i++){
+    const cur=[i];
+    for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    prev=cur;
+  }
+  return prev[n];
+}
+// An OCR English name is accepted only if it clearly corresponds to the Bangla name.
+// Official spellings differ from our transliteration, so compare consonant skeletons loosely.
 function namesMatch(en,bn){
   if(!en||!bn) return false;
   const a=normalizeEnglish(en),b=normalizeEnglish(transliterate(bn));
-  return a===b || (a.length>3 && b.length>3 && (a.includes(b)||b.includes(a)));
+  if(a===b) return true;
+  const sa=skeleton(en),sb=skeleton(transliterate(bn));
+  if(!sa||!sb) return false;
+  if(sa===sb) return true;
+  return 1-editDistance(sa,sb)/Math.max(sa.length,sb.length)>=0.75;
 }
 function parseDate(s){
   const t=digits(cleanLine(s)).replace(/^[:：]\s*/,"");
@@ -121,22 +157,61 @@ function validDate(d,m,y){
 }
 const bnNumbers={"এক":1,"একই":1,"দুই":2,"তিন":3,"চার":4,"পাঁচ":5,"ছয়":6,"ছয়":6,"সাত":7,"আট":8,"নয়":9,"নয়":9,"দশ":10,"এগারো":11,"বারো":12,"তেরো":13,"চৌদ্দ":14,"পনের":15,"পনেরো":15,"ষোল":16,"সতের":17,"সতেরো":17,"আঠারো":18,"উনিশ":19,"বিশ":20,"একুশ":21,"বাইশ":22,"তেইশ":23,"চব্বিশ":24,"পঁচিশ":25,"ছাব্বিশ":26,"সাতাশ":27,"আটাশ":28,"উনত্রিশ":29,"ঊনত্রিশ":29,"ত্রিশ":30,"একত্রিশ":31};
 const bnMonths={"জানুয়ারি":1,"জানুয়ারি":1,"ফেব্রুয়ারি":2,"ফেব্রুয়ারি":2,"মার্চ":3,"এপ্রিল":4,"মে":5,"জুন":6,"জুলাই":7,"আগস্ট":8,"সেপ্টেম্বর":9,"অক্টোবর":10,"নভেম্বর":11,"ডিসেম্বর":12};
+const bnTens={"বিশ":20,"ত্রিশ":30,"চল্লিশ":40,"পঞ্চাশ":50,"ষাট":60,"সত্তর":70,"আশি":80,"নব্বই":90};
+const bnYearUnits={"এক":1,"দুই":2,"তিন":3,"চার":4,"পাঁচ":5,"ছয়":6,"সাত":7,"আট":8,"নয়":9,
+ "দশ":10,"এগারো":11,"বারো":12,"তেরো":13,"চৌদ্দ":14,"পনেরো":15,"পনের":15,"ষোল":16,"সতেরো":17,"সতের":17,"আঠারো":18,"আঠার":18,"উনিশ":19,"ঊনিশ":19,
+ "বিশ":20,"একুশ":21,"বাইশ":22,"তেইশ":23,"চব্বিশ":24,"পঁচিশ":25,"ছাব্বিশ":26,"সাতাশ":27,"আটাশ":28,"ঊনত্রিশ":29,"উনত্রিশ":29,
+ "ত্রিশ":30,"একত্রিশ":31,"বত্রিশ":32,"তেত্রিশ":33,"চৌত্রিশ":34,"পঁয়ত্রিশ":35,"ছত্রিশ":36,"সাঁইত্রিশ":37,"আটত্রিশ":38,"ঊনচল্লিশ":39,"উনচল্লিশ":39,
+ "চল্লিশ":40,"একচল্লিশ":41,"বিয়াল্লিশ":42,"তেতাল্লিশ":43,"চুয়াল্লিশ":44,"পঁয়তাল্লিশ":45,"ছেচল্লিশ":46,"সাতচল্লিশ":47,"আটচল্লিশ":48,"ঊনপঞ্চাশ":49,"উনপঞ্চাশ":49,
+ "পঞ্চাশ":50,"একান্ন":51,"বাহান্ন":52,"তিপ্পান্ন":53,"চুয়ান্ন":54,"পঞ্চান্ন":55,"ছাপ্পান্ন":56,"সাতান্ন":57,"আটান্ন":58,"ঊনষাট":59,"উনষাট":59,
+ "ষাট":60,"একষট্টি":61,"বাষট্টি":62,"তেষট্টি":63,"চৌষট্টি":64,"পঁয়ষট্টি":65,"ছেষট্টি":66,"সাতষট্টি":67,"আটষট্টি":68,"ঊনসত্তর":69,"উনসত্তর":69,
+ "সত্তর":70,"একাত্তর":71,"বাহাত্তর":72,"তিয়াত্তর":73,"চুয়াত্তর":74,"পঁচাত্তর":75,"ছিয়াত্তর":76,"সাতাত্তর":77,"আটাত্তর":78,"ঊনআশি":79,"উনআশি":79,
+ "আশি":80,"একাশি":81,"বিরাশি":82,"তিরাশি":83,"চুরাশি":84,"পঁচাশি":85,"ছিয়াশি":86,"সাতাশি":87,"আটাশি":88,"ঊননব্বই":89,"উননব্বই":89,
+ "নব্বই":90,"একানব্বই":91,"বিরানব্বই":92,"তিরানব্বই":93,"চুরানব্বই":94,"পঁচানব্বই":95,"ছিয়ানব্বই":96,"সাতানব্বই":97,"আটানব্বই":98,"নিরানব্বই":99,"নিরানব্বই":99};
 function parseBanglaWordsDate(s){
-  const t=cleanLine(s).replace(/[।,:]/g," ").replace(/\s+/g," ");
+  const t=cleanLine(s).replace(/[।,:]/g," ").replace(/\s+/g," ").trim();
   const tokens=t.split(" ");
   const monthIndex=tokens.findIndex(x=>bnMonths[x]);
   if(monthIndex<1) return "";
-  const day=bnNumbers[tokens[monthIndex-1]];
-  if(!day) return "";
-  const tail=tokens.slice(monthIndex+1).join(" ");
+  const day=bnNumbers[tokens[monthIndex-1]]||bnYearUnits[tokens[monthIndex-1]];
+  if(!day||day>31) return "";
+  const tail=tokens.slice(monthIndex+1);
   let year=0;
-  const y=tail.match(/দুই\s*হাজার\s+([^\s]+)/);
-  if(y){
-    const n=bnNumbers[y[1]];
-    if(n) year=2000+n;
+  const iH=tail.indexOf("হাজার");
+  if(iH>0){
+    const th=bnYearUnits[tail[iH-1]];
+    if(th&&th<=2){
+      year=th*1000;
+      let rest=tail.slice(iH+1);
+      const iS=rest.indexOf("শত");
+      if(iS>0){
+        const h=bnYearUnits[rest[iS-1]];
+        if(!h||h>9) return "";
+        year+=h*100; rest=rest.slice(iS+1);
+      }
+      // remaining year tokens (0-99): one token, or a tens + unit pair
+      if(rest.length){
+        let tail2=0;
+        if(bnYearUnits[rest[0]]!==undefined&&bnYearUnits[rest[0]]>=10) tail2=bnYearUnits[rest[0]];
+        else if(bnYearUnits[rest[0]]!==undefined) tail2=bnYearUnits[rest[0]];
+        else return "";
+        year+=tail2;
+      }
+    }
+  }else{
+    const iS=tail.indexOf("শত");
+    if(iS>0){
+      const h=bnYearUnits[tail[iS-1]];
+      if(h===19||h===18){
+        year=h*100;
+        const rest=tail.slice(iS+1);
+        if(rest.length){
+          if(bnYearUnits[rest[0]]===undefined) return "";
+          year+=bnYearUnits[rest[0]];
+        }
+      }
+    }
   }
-  const direct=tail.match(/(?:উনিশ|ঊনিশ)\s*শত\s*([^\s]+)/);
-  if(!year&&direct&&bnNumbers[direct[1]]) year=1900+bnNumbers[direct[1]];
   if(!year) return "";
   return validDate(day,bnMonths[tokens[monthIndex]],year);
 }
@@ -305,6 +380,9 @@ function parseBirthRegistration(raw){
     }
   }
   d.dob=spokenDob||numericDob;
+  if(spokenDob&&numericDob&&spokenDob!==numericDob) d.warnings.push("কথায় লেখা জন্মতারিখ ("+spokenDob+") আর সংখ্যার তারিখ ("+numericDob+") মিলছে না। মূল সনদ দেখে যাচাই করুন।");
+  else if(!spokenDob&&numericDob&&/(?:কথায়|in word)/i.test(raw)) d.warnings.push("কথায় লেখা তারিখ পড়া যায়নি, তাই শুধু সংখ্যার তারিখ নেওয়া হয়েছে। মূল সনদের সঙ্গে যাচাই করুন।");
+  if(!d.dob) d.warnings.push("জন্মতারিখ নিশ্চিতভাবে পাওয়া যায়নি। হাতে যাচাই করুন।");
 
   // Explicit child name in Bangla.
   for(let i=0;i<lines.length;i++){
@@ -361,6 +439,8 @@ function parseBirthRegistration(raw){
     d.nameBn="";
   }
   if(!d.nameEn&&d.nameBn)d.nameEn=transliterate(d.nameBn);
+  if(!d.nid) d.warnings.push("জন্ম নিবন্ধন নম্বর পাওয়া যায়নি।");
+  else if(d.nid.length!==17) d.warnings.push("জন্ম নিবন্ধন নম্বর "+d.nid.length+" ডিজিটের এসেছে (সাধারণত ১৭)। নম্বরের কোনো অংশ বাদ বা বাড়তি হয়েছে কি না যাচাই করুন।");
   return d;
 }
 
@@ -399,6 +479,10 @@ function renderResults(data,fields,groups){
   }
   resultCard.hidden=false;
 }
+function setActiveMode(mode){
+  const map={self:"selfNidBtn",other:"otherNidBtn",birth:"birthBtn"};
+  for(const [m,id] of Object.entries(map)) $(id).classList.toggle("active",m===mode);
+}
 function runFormat(mode){
   const raw=inputText.value.trim();
   if(!raw){statusText.textContent="আগে তথ্য লিখুন অথবা Paste করুন।";inputText.focus();return;}
@@ -406,7 +490,9 @@ function runFormat(mode){
   else if(mode==="other"){latestData=parseNid(raw);latestFields=otherFields;latestGroups=null;}
   else{latestData=parseNid(raw);latestFields=selfFields;latestGroups=selfGroups;}
   renderResults(latestData,latestFields,latestGroups);
-  statusText.textContent="তথ্য সাজানো হয়েছে। অনুগ্রহ করে মূল ডকুমেন্টের সঙ্গে যাচাই করুন।";
+  setActiveMode(mode);
+  const w=latestData.warnings||[];
+  statusText.textContent=w.length?("⚠️ "+w.join(" ")):"তথ্য সাজানো হয়েছে। অনুগ্রহ করে মূল ডকুমেন্টের সঙ্গে যাচাই করুন।";
 }
 $("selfNidBtn").addEventListener("click",()=>runFormat("self"));
 $("otherNidBtn").addEventListener("click",()=>runFormat("other"));
@@ -420,6 +506,7 @@ $("pasteBtn").addEventListener("click",async()=>{
 });
 $("clearBtn").addEventListener("click",()=>{
   inputText.value="";resultList.innerHTML="";resultCard.hidden=true;latestData=null;
+  for(const id of ["selfNidBtn","otherNidBtn","birthBtn"]) $(id).classList.remove("active");
   copyAllBtn.textContent="সব তথ্য Copy করুন";statusText.textContent="ইনপুট ও ফলাফল পরিষ্কার করা হয়েছে।";inputText.focus();
 });
 copyAllBtn.addEventListener("click",async()=>{
@@ -429,3 +516,83 @@ copyAllBtn.addEventListener("click",async()=>{
   catch{fallbackCopy(text);}
   copyAllBtn.textContent="Copied!";setTimeout(()=>copyAllBtn.textContent="সব তথ্য Copy করুন",1200);
 });
+
+/* ===== Optional image scan (browser-side OCR via Tesseract.js, loaded only when needed) ===== */
+(function(){
+  const fileEl=$("scanFile"),dz=$("dropzone"),img=$("scanImg"),prev=$("scanPreview");
+  const btn=$("scanBtn"),sendBtn=$("scanSendBtn"),out=$("scanText"),st=$("scanStatus");
+  const prog=$("scanProgress"),bar=$("scanBar");
+  let currentFile=null,worker=null;
+  function setStatus(t){st.textContent=t;}
+  function loadScript(src){
+    return new Promise((res,rej)=>{
+      if(window.Tesseract) return res();
+      const el=document.createElement("script");el.src=src;el.onload=res;el.onerror=()=>rej(new Error("script"));document.head.appendChild(el);
+    });
+  }
+  function pick(file){
+    if(!file||!/^image\//.test(file.type)){setStatus("অনুগ্রহ করে একটি ছবি (JPG/PNG) বেছে নিন।");return;}
+    currentFile=file;
+    img.src=URL.createObjectURL(file);prev.style.display="block";btn.disabled=false;
+    setStatus("ছবি প্রস্তুত। এখন Scan করুন চাপুন।");
+  }
+  fileEl.addEventListener("change",()=>pick(fileEl.files[0]));
+  ["dragenter","dragover"].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add("drag");}));
+  ["dragleave","drop"].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove("drag");}));
+  dz.addEventListener("drop",ev=>{if(ev.dataTransfer&&ev.dataTransfer.files[0])pick(ev.dataTransfer.files[0]);});
+
+  // Enlarge small photos and boost contrast so small digits (esp. Bangla numerals) are easier to read.
+  function preprocess(file){
+    return new Promise((res,rej)=>{
+      const im=new Image();
+      im.onload=()=>{
+        const target=2200,scale=Math.min(3,Math.max(1,target/Math.max(im.width,im.height)));
+        const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
+        const c=document.createElement("canvas");c.width=w;c.height=h;
+        const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+        const d=x.getImageData(0,0,w,h),p=d.data;
+        for(let i=0;i<p.length;i+=4){
+          let g=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2];
+          g=Math.max(0,Math.min(255,(g-128)*1.35+128));
+          p[i]=p[i+1]=p[i+2]=g;
+        }
+        x.putImageData(d,0,0);
+        c.toBlob(b=>b?res(b):rej(new Error("blob")),"image/png");
+      };
+      im.onerror=()=>rej(new Error("image"));
+      im.src=URL.createObjectURL(file);
+    });
+  }
+  btn.addEventListener("click",async()=>{
+    if(!currentFile) return;
+    btn.disabled=true;sendBtn.disabled=true;prog.style.display="block";bar.style.width="3%";
+    try{
+      setStatus("OCR ইঞ্জিন লোড হচ্ছে...");
+      await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+      if(!worker){
+        worker=await Tesseract.createWorker("ben+eng",1,{logger:m=>{
+          if(m.status==="recognizing text"){bar.style.width=(10+Math.round(m.progress*88))+"%";setStatus("ছবি পড়া হচ্ছে... "+Math.round(m.progress*100)+"%");}
+          else if(m.status&&/loading|initializ/i.test(m.status)){bar.style.width=Math.max(5,Math.round((m.progress||0)*10))+"%";setStatus("বাংলা ভাষার ডেটা লোড হচ্ছে (প্রথমবার একটু সময় লাগবে)...");}
+        }});
+      }
+      const blob=await preprocess(currentFile);
+      const r=await worker.recognize(blob);
+      const text=(r.data.text||"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+      out.value=text;bar.style.width="100%";
+      if(text){sendBtn.disabled=false;setStatus("Scan শেষ। লেখা ঠিক আছে কি না দেখে ভুল থাকলে এখানেই ঠিক করুন, তারপর \"উপরের বক্সে পাঠান\" চাপুন।");}
+      else setStatus("কোনো লেখা পাওয়া যায়নি। আরও পরিষ্কার ও সোজা করে তোলা ছবি দিন।");
+    }catch(e){
+      setStatus("Scan করা যায়নি। ইন্টারনেট সংযোগ ঠিক আছে কি না দেখুন, তারপর আবার চেষ্টা করুন।");
+    }finally{
+      btn.disabled=false;setTimeout(()=>{prog.style.display="none";},600);
+    }
+  });
+  out.addEventListener("input",()=>{sendBtn.disabled=!out.value.trim();});
+  sendBtn.addEventListener("click",()=>{
+    if(!out.value.trim()) return;
+    inputText.value=out.value;
+    window.scrollTo({top:0,behavior:"smooth"});
+    inputText.focus();
+    statusText.textContent="Scan করা লেখা বসানো হয়েছে। এখন নিচের Mode বাটন চাপুন।";
+  });
+})();
