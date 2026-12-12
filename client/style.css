@@ -10,7 +10,7 @@ body{margin:0;color:var(--ink);background:
   radial-gradient(900px 420px at 90% -10%,#cdeee0 0,transparent 60%),
   radial-gradient(700px 380px at -10% 10%,#dff3ea 0,transparent 55%),var(--bg);min-height:100vh}
 button,textarea,input{font:inherit}
-.shell{width:min(940px,100% - 32px);margin:26px auto 24px}
+.shell{width:min(1180px,100% - 32px);margin:26px auto 24px}
 
 /* ===== Hero ===== */
 .topbar{position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;margin:0 0 20px;padding:26px 28px;
@@ -119,4 +119,27 @@ footer strong{color:var(--green);letter-spacing:1px}
  .result-row{align-items:flex-start}.result-info{display:block}
  .result-label{display:block;min-width:0;margin-bottom:4px}
  .result-value{display:block;font-size:13.5px}
+}
+
+/* ===== Two-column layout: left = input, right = output; scan below ===== */
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.layout .panel{margin:0}
+.layout .mode-actions{grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}
+.layout .mode-actions .btn{flex-direction:column;align-items:flex-start;gap:8px;min-height:84px;padding:12px}
+.layout .input-actions{margin:0 0 12px}
+.layout textarea{min-height:320px}
+.scan-panel{margin-top:18px}
+.empty-state{display:grid;place-items:center;text-align:center;gap:4px;min-height:380px;color:var(--muted)}
+.empty-state .empty-ico{font-size:40px}
+.empty-state h2{margin:6px 0 2px;color:var(--ink)}
+.empty-state p{margin:0;font-size:13px}
+.result-panel .section-heading{flex-wrap:wrap}
+@media(max-width:900px){
+ .layout{grid-template-columns:1fr}
+ .layout textarea{min-height:220px}
+ .empty-state{min-height:160px}
+}
+@media(max-width:480px){
+ .layout .mode-actions{grid-template-columns:1fr}
+ .layout .mode-actions .btn{flex-direction:row;align-items:center;min-height:60px}
 }
