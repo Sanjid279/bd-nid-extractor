@@ -3,6 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const inputText = $("inputText");
 const resultCard = $("resultCard");
+const emptyState = $("emptyState");
 const resultList = $("resultList");
 const statusText = $("status");
 const copyAllBtn = $("copyAllBtn");
@@ -49,7 +50,7 @@ function digits(value){
     .replace(/[০-৯]/g, d => String(bnDigits.indexOf(d)))
     .replace(/[٠-٩]/g, d => String(arDigits.indexOf(d)));
 }
-function cleanLine(s){return String(s ?? "").normalize("NFC").replace(/\u200c|\u200d/g,"").replace(/\s+/g," ").trim();}
+function cleanLine(s){return String(s ?? "").normalize("NFC").replace(/\u09CD(?=[\u09BE-\u09CC])/g,"").replace(/\u200c|\u200d/g,"").replace(/\s+/g," ").trim();}
 function hasBangla(s){return /[\u0980-\u09FF]/.test(s);}
 function isLabel(s){
   const t=cleanLine(s).replace(/[：ঃ:–—-]+$/,"").trim().toLowerCase();
@@ -351,6 +352,14 @@ function parseBirthRegistration(raw){
     }
   }
 
+  // Fallback when the label is missing/cropped: a standalone line that is exactly 17 digits.
+  let nidLineIdx=-1;
+  if(!d.nid){
+    for(let i=0;i<lines.length;i++){
+      const v=digits(lines[i]).replace(/[\s|-]/g,"");
+      if(/^\d{17}$/.test(v)){d.nid=v;nidLineIdx=i;break;}
+    }
+  }
   // Numeric DOB and spoken DOB are kept separate from registration/issuance dates.
   let numericDob="";
   for(let i=0;i<lines.length;i++){
@@ -377,6 +386,18 @@ function parseBirthRegistration(raw){
       const spoken=[inline,...lines.slice(i+1,Math.min(lines.length,i+4))].filter(Boolean).join(" ");
       spokenDob=parseBanglaWordsDate(spoken)||parseEnglishWordsDate(spoken);
       if(spokenDob)break;
+    }
+  }
+  if(!spokenDob){
+    for(const ln of lines){
+      const sp=parseBanglaWordsDate(ln)||parseEnglishWordsDate(ln);
+      if(sp){spokenDob=sp;break;}
+    }
+  }
+  if(!numericDob){
+    for(const ln of lines){
+      const m=digits(ln).match(/^(\d{1,2})[\s|]+(\d{1,2})[\s|]+(\d{4})$/);
+      if(m){numericDob=validDate(+m[1],+m[2],+m[3]);if(numericDob)break;}
     }
   }
   d.dob=spokenDob||numericDob;
@@ -411,6 +432,21 @@ function parseBirthRegistration(raw){
       if(d.nameBn)break;
     }
   }
+  if(!d.nameBn&&nidLineIdx<0){
+    const gi=lines.findIndex(x=>/লিঙ্গ/.test(x));
+    const isNameLike=x=>hasBangla(x)&&!isLabel(x)&&!/[A-Za-z0-9০-৯:：ঃ|.]/.test(x)&&x.split(" ").length<=5;
+    if(gi>0){
+      for(let j=gi-1;j>=Math.max(0,gi-2);j--){
+        if(isNameLike(lines[j])){d.nameBn=normalizePersonName(lines[j]);d.nameGuessed=true;break;}
+      }
+    }
+  }
+  if(!d.nameBn&&nidLineIdx>=0){
+    for(let j=nidLineIdx+1;j<Math.min(lines.length,nidLineIdx+4);j++){
+      const x=lines[j];
+      if(hasBangla(x)&&!isLabel(x)&&!/[0-9০-৯]/.test(x)&&!/[:：ঃ]/.test(x)&&x.split(" ").length<=5){d.nameBn=normalizePersonName(x);break;}
+    }
+  }
   d.nameEn=englishNameCandidate(lines,/^name\s*[:：ঃ–—-]?\s*(.*)$/i);
   if(d.nameEn&&!/[A-Za-z]/.test(d.nameEn))d.nameEn="";
   if(d.nameEn&&!d.nameBn)d.nameBn="";
@@ -438,6 +474,20 @@ function parseBirthRegistration(raw){
     // Avoid interpreting English name as Bangla; keep the field blank if no Bangla text exists.
     d.nameBn="";
   }
+  return finishBirth(d);
+}
+function finishBirth(d){
+  const labels={nameBn:"শিশুর নাম",fatherBn:"পিতার নাম",motherBn:"মাতার নাম"};
+  for(const k of Object.keys(labels)){
+    let v=normalizePersonName(d[k]||"").replace(/^[.·•"'“”‘’()\[\]|]+|[.·•"'“”‘’()\[\]|]+$/g,"").trim();
+    if(/[A-Za-z0-9০-৯]/.test(v)){
+      d.warnings.push(labels[k]+" OCR-এ ভাঙা এসেছে (\""+v+"\")। মূল সনদ দেখে নিজে লিখুন।");
+      v="";
+    }
+    d[k]=v;
+  }
+  if(d.nameGuessed) d.warnings.push("শিশুর নাম Label ছাড়াই ধরা হয়েছে, মূল সনদের সঙ্গে মিলিয়ে নিন।");
+  delete d.nameGuessed;
   if(!d.nameEn&&d.nameBn)d.nameEn=transliterate(d.nameBn);
   if(!d.nid) d.warnings.push("জন্ম নিবন্ধন নম্বর পাওয়া যায়নি।");
   else if(d.nid.length!==17) d.warnings.push("জন্ম নিবন্ধন নম্বর "+d.nid.length+" ডিজিটের এসেছে (সাধারণত ১৭)। নম্বরের কোনো অংশ বাদ বা বাড়তি হয়েছে কি না যাচাই করুন।");
@@ -477,7 +527,7 @@ function renderResults(data,fields,groups){
     fields.forEach(f=>box.appendChild(makeRow(f,data[f.key]||"")));
     resultList.appendChild(box);
   }
-  resultCard.hidden=false;
+  resultCard.hidden=false;emptyState.hidden=true;
 }
 function setActiveMode(mode){
   const map={self:"selfNidBtn",other:"otherNidBtn",birth:"birthBtn"};
@@ -505,7 +555,7 @@ $("pasteBtn").addEventListener("click",async()=>{
   }catch{statusText.textContent="Paste অনুমতি পাওয়া যায়নি। ইনপুট বক্সে ক্লিক করে Ctrl+V চাপুন।";inputText.focus();}
 });
 $("clearBtn").addEventListener("click",()=>{
-  inputText.value="";resultList.innerHTML="";resultCard.hidden=true;latestData=null;
+  inputText.value="";resultList.innerHTML="";resultCard.hidden=true;emptyState.hidden=false;latestData=null;
   for(const id of ["selfNidBtn","otherNidBtn","birthBtn"]) $(id).classList.remove("active");
   copyAllBtn.textContent="সব তথ্য Copy করুন";statusText.textContent="ইনপুট ও ফলাফল পরিষ্কার করা হয়েছে।";inputText.focus();
 });
