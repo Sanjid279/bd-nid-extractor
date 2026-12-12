@@ -1,78 +1,72 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="bn">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#064e37">
-  <meta name="description" content="Smart NID Information Formatter by Sanjid">
-  <title>SANJID | Smart NID Formatter</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d6b50">
+  <title>SANJID | Smart Information Formatter</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
-
 <body>
-  <main class="container">
-
-    <header class="header">
-      <div class="brand">SANJID</div>
-      <div class="build">BUILD BY SANJID</div>
-      <div class="subtitle">SMART NID INFORMATION FORMATTER</div>
-      <div class="header-line"></div>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-mark">S</div>
+      <div class="brand-copy">
+        <div class="brand-name">SANJID</div>
+        <h1>SMART INFORMATION FORMATTER</h1>
+        <p>BUILD BY SANJID · NID & BIRTH REGISTRATION</p>
+      </div>
     </header>
 
-    <section class="input-card">
-      <div class="section-icon">✍️</div>
-
-      <h2>NID Information Input</h2>
-      <p class="input-description">
-        আপনার তথ্য এখানে লিখুন অথবা Paste করুন
-      </p>
-
-      <textarea
-        id="inputText"
-        placeholder="এখানে আপনার তথ্য Paste করুন...
-
-নাম: [বাংলা নাম]
-পিতা: [বাবার নাম]
-মাতা: [মায়ের নাম]
-Date of Birth: [জন্মতারিখ]
-ID Number: [নম্বর]"
-        spellcheck="false"
-      ></textarea>
-
-      <button id="formatBtn" type="button">
-        Format Information
-      </button>
-
-      <p id="status" role="status">
-        আপনার তথ্য এখানে লিখুন
-      </p>
-    </section>
-
-    <section class="result-card" id="resultCard" hidden>
-
-      <div class="result-heading">
+    <section class="panel input-panel">
+      <div class="section-heading">
         <div>
-          <h2>✓ Formatted Result</h2>
-          <span>আপনার তথ্য প্রস্তুত!</span>
+          <span class="eyebrow">STEP 01</span>
+          <h2>OCR Text Paste করুন</h2>
+          <p>Google Lens থেকে কপি করা লেখা এখানে Paste করুন।</p>
         </div>
+        <span class="step-icon">01</span>
       </div>
 
-      <div id="resultList"></div>
+      <label class="input-label" for="inputText">আপনার তথ্য</label>
+      <textarea id="inputText" rows="10" spellcheck="false"
+        placeholder="এখানে Google Lens থেকে কপি করা NID অথবা জন্মনিবন্ধনের লেখা Paste করুন..."></textarea>
 
-      <button id="copyAllBtn" class="copy-all" type="button">
-        সব তথ্য Copy করুন
-      </button>
+      <div class="input-actions">
+        <button id="pasteBtn" class="btn btn-soft" type="button">📋 Paste</button>
+        <button id="clearBtn" class="btn btn-danger-soft" type="button">✕ Clear All</button>
+      </div>
 
+      <div class="mode-heading">
+        <span class="eyebrow">STEP 02</span>
+        <span>কোন ফরম্যাটে সাজাবেন?</span>
+      </div>
+      <div class="mode-actions">
+        <button id="selfNidBtn" class="btn btn-green" type="button">নিজ NID</button>
+        <button id="otherNidBtn" class="btn btn-blue" type="button">অন্য NID</button>
+        <button id="birthBtn" class="btn btn-purple" type="button">জন্ম নিবন্ধন</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel result-panel" id="resultCard" hidden>
+      <div class="section-heading result-heading">
+        <div>
+          <span class="eyebrow">STEP 03</span>
+          <h2>Formatted Information</h2>
+          <p>কপি করার আগে মূল ডকুমেন্টের সঙ্গে তথ্য মিলিয়ে নিন।</p>
+        </div>
+        <button id="copyAllBtn" class="btn btn-dark" type="button">সব তথ্য Copy করুন</button>
+      </div>
+      <div id="resultList" class="result-list"></div>
+      <p class="verification-note">⚠️ OCR-এর ভুল থাকতে পারে। বিশেষ করে নম্বর ও জন্মতারিখ মূল সনদের সঙ্গে যাচাই করুন।</p>
     </section>
 
     <footer>
-      <strong>🔒 আপনার ব্যক্তিগত তথ্য নিরাপদ রাখুন</strong>
-      <p>Powered by <b>SANJID</b> ♥</p>
+      <strong>SANJID</strong>
+      <span>Smart NID & Birth Registration Text Formatter</span>
     </footer>
-
   </main>
-
-  <script src="app.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>
