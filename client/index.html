@@ -42,9 +42,9 @@
         <span>কোন ফরম্যাটে সাজাবেন?</span>
       </div>
       <div class="mode-actions">
-        <button id="selfNidBtn" class="btn btn-green" type="button">নিজ NID</button>
-        <button id="otherNidBtn" class="btn btn-blue" type="button">অন্য NID</button>
-        <button id="birthBtn" class="btn btn-purple" type="button">জন্ম নিবন্ধন</button>
+        <button id="selfNidBtn" class="btn btn-green" type="button"><span class="mode-ico">🪪</span><span class="mode-text"><b>নিজ NID</b><small>৮টি তথ্য · ২টি কার্ড</small></span></button>
+        <button id="otherNidBtn" class="btn btn-blue" type="button"><span class="mode-ico">👤</span><span class="mode-text"><b>অন্য NID</b><small>৬টি তথ্য</small></span></button>
+        <button id="birthBtn" class="btn btn-purple" type="button"><span class="mode-ico">📄</span><span class="mode-text"><b>জন্ম নিবন্ধন</b><small>৬টি তথ্য</small></span></button>
       </div>
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </section>
@@ -60,6 +60,31 @@
       </div>
       <div id="resultList" class="result-list"></div>
       <p class="verification-note">⚠️ OCR-এর ভুল থাকতে পারে। বিশেষ করে নম্বর ও জন্মতারিখ মূল সনদের সঙ্গে যাচাই করুন।</p>
+    </section>
+
+    <section class="panel scan-panel" id="scanPanel">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">SCAN · OPTIONAL</span>
+          <h2>ছবি থেকে লেখা বের করুন</h2>
+          <p>Google Lens বাংলা সংখ্যা (১২৩) ধরতে না পারলে এখানে ছবি দিন। ছবি আপনার ব্রাউজারেই পড়া হয়।</p>
+        </div>
+        <span class="step-icon">📷</span>
+      </div>
+      <label class="dropzone" id="dropzone" for="scanFile">
+        <span class="dz-ico">🖼️</span>
+        <b>ছবি বেছে নিন বা এখানে ছেড়ে দিন</b>
+        <span>NID বা জন্মনিবন্ধনের পরিষ্কার ছবি (JPG / PNG)</span>
+      </label>
+      <input id="scanFile" type="file" accept="image/*" hidden>
+      <div class="scan-preview" id="scanPreview"><img id="scanImg" alt="নির্বাচিত ছবি"></div>
+      <div class="progress" id="scanProgress"><i id="scanBar"></i></div>
+      <div class="scan-actions">
+        <button id="scanBtn" class="btn btn-green" type="button" disabled>🔍 Scan করুন</button>
+        <button id="scanSendBtn" class="btn btn-soft" type="button" disabled>⬆ উপরের বক্সে পাঠান</button>
+      </div>
+      <textarea id="scanText" rows="6" spellcheck="false" placeholder="Scan করা লেখা এখানে আসবে। ভুল থাকলে নিজে ঠিক করে নিতে পারবেন..."></textarea>
+      <p id="scanStatus" class="scan-note" role="status" aria-live="polite">প্রথমবার Scan-এ ভাষার ডেটা নামাতে একটু সময় লাগে। এরপর দ্রুত হবে। Scan-এর পরে নম্বর ও তারিখ অবশ্যই মূল সনদের সঙ্গে মিলিয়ে নিন।</p>
     </section>
 
     <footer>
