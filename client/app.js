@@ -489,6 +489,7 @@ function finishBirth(d){
   if(d.nameGuessed) d.warnings.push("শিশুর নাম Label ছাড়াই ধরা হয়েছে, মূল সনদের সঙ্গে মিলিয়ে নিন।");
   delete d.nameGuessed;
   if(!d.nameEn&&d.nameBn)d.nameEn=transliterate(d.nameBn);
+  if(d.nid&&d.nid.length===17&&d.dob&&d.nid.slice(0,4)!==d.dob.slice(6)) d.warnings.push("নম্বরের প্রথম ৪ অঙ্ক ("+d.nid.slice(0,4)+") জন্মসালের ("+d.dob.slice(6)+") সঙ্গে মিলছে না। নম্বর বা তারিখ যাচাই করুন।");
   if(!d.nid) d.warnings.push("জন্ম নিবন্ধন নম্বর পাওয়া যায়নি।");
   else if(d.nid.length!==17) d.warnings.push("জন্ম নিবন্ধন নম্বর "+d.nid.length+" ডিজিটের এসেছে (সাধারণত ১৭)। নম্বরের কোনো অংশ বাদ বা বাড়তি হয়েছে কি না যাচাই করুন।");
   return d;
@@ -567,23 +568,28 @@ copyAllBtn.addEventListener("click",async()=>{
   copyAllBtn.textContent="Copied!";setTimeout(()=>copyAllBtn.textContent="সব তথ্য Copy করুন",1200);
 });
 
-/* ===== Optional image scan (browser-side OCR via Tesseract.js, loaded only when needed) ===== */
+/* ===== Image scan =====
+   1) BoxReader: finds the boxed digit rows (17-box registration number, 8-box date) and reads every box separately.
+   2) Tesseract.js (loaded only when needed) reads the rest of the page from a cleaned, straightened copy.
+   Everything runs in the browser. The result is shown for checking and only then sent to the main input box. */
 (function(){
   const fileEl=$("scanFile"),dz=$("dropzone"),img=$("scanImg"),prev=$("scanPreview");
   const btn=$("scanBtn"),sendBtn=$("scanSendBtn"),out=$("scanText"),st=$("scanStatus");
   const prog=$("scanProgress"),bar=$("scanBar");
+  const boxCard=$("boxCard"),boxCells=$("boxCells"),boxNumber=$("boxNumber"),boxDob=$("boxDob"),boxHint=$("boxHint");
   let currentFile=null,worker=null;
-  function setStatus(t){st.textContent=t;}
-  function loadScript(src){
-    return new Promise((res,rej)=>{
-      if(window.Tesseract) return res();
-      const el=document.createElement("script");el.src=src;el.onload=res;el.onerror=()=>rej(new Error("script"));document.head.appendChild(el);
-    });
+  const setStatus=t=>{st.textContent=t;};
+  const loadScript=src=>new Promise((res,rej)=>{
+    if(window.Tesseract) return res();
+    const el=document.createElement("script");el.src=src;el.onload=res;el.onerror=()=>rej(new Error("script"));document.head.appendChild(el);
+  });
+  function loadImage(file){
+    return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("image"));im.src=URL.createObjectURL(file);});
   }
   function pick(file){
     if(!file||!/^image\//.test(file.type)){setStatus("অনুগ্রহ করে একটি ছবি (JPG/PNG) বেছে নিন।");return;}
-    currentFile=file;
-    img.src=URL.createObjectURL(file);prev.style.display="block";btn.disabled=false;
+    currentFile=file;img.src=URL.createObjectURL(file);prev.style.display="block";btn.disabled=false;
+    boxCard.hidden=true;out.value="";sendBtn.disabled=true;
     setStatus("ছবি প্রস্তুত। এখন Scan করুন চাপুন।");
   }
   fileEl.addEventListener("change",()=>pick(fileEl.files[0]));
@@ -591,58 +597,97 @@ copyAllBtn.addEventListener("click",async()=>{
   ["dragleave","drop"].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove("drag");}));
   dz.addEventListener("drop",ev=>{if(ev.dataTransfer&&ev.dataTransfer.files[0])pick(ev.dataTransfer.files[0]);});
 
-  // Enlarge small photos and boost contrast so small digits (esp. Bangla numerals) are easier to read.
-  function preprocess(file){
-    return new Promise((res,rej)=>{
-      const im=new Image();
-      im.onload=()=>{
-        const target=2200,scale=Math.min(3,Math.max(1,target/Math.max(im.width,im.height)));
-        const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
-        const c=document.createElement("canvas");c.width=w;c.height=h;
-        const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
-        const d=x.getImageData(0,0,w,h),p=d.data;
-        for(let i=0;i<p.length;i+=4){
-          let g=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2];
-          g=Math.max(0,Math.min(255,(g-128)*1.35+128));
-          p[i]=p[i+1]=p[i+2]=g;
-        }
-        x.putImageData(d,0,0);
-        c.toBlob(b=>b?res(b):rej(new Error("blob")),"image/png");
-      };
-      im.onerror=()=>rej(new Error("image"));
-      im.src=URL.createObjectURL(file);
-    });
+  function fmtDob(t){
+    if(t.length!==8) return "";
+    const d=+t.slice(0,2),m=+t.slice(2,4),y=+t.slice(4);
+    return (d>=1&&d<=31&&m>=1&&m<=12&&y>=1900&&y<=2100)?(t.slice(0,2)+"/"+t.slice(2,4)+"/"+t.slice(4)):"";
   }
+  function showBoxes(box){
+    boxCells.innerHTML="";boxHint.textContent="";boxHint.className="box-hint";
+    const numRow=box.rows.find(r=>r.cells.length===17);
+    const dobRow=box.rows.find(r=>r.cells.length===8);
+    const rows=[numRow,dobRow].filter(Boolean);
+    if(!rows.length){boxCard.hidden=true;return null;}
+    let anyLow=false;
+    rows.forEach((row,ri)=>{
+      const rowDiv=document.createElement("div");rowDiv.className="box-row";boxCells.appendChild(rowDiv);
+      row.cells.forEach(c=>{
+        const wrap=document.createElement("div");wrap.className="bc";
+        const cv=document.createElement("canvas");cv.width=30;cv.height=40;
+        const b=c.box,cw=b.x1-b.x0,chh=b.y1-b.y0;
+        cv.getContext("2d").drawImage(box.canvas,b.x0+cw*0.1,b.y0+chh*0.08,cw*0.8,chh*0.84,0,0,30,40);
+        const lab=document.createElement("b");lab.textContent=c.d===null?"?":"০১২৩৪৫৬৭৮৯"[c.d];
+        if(c.d===null||c.p<0.8){wrap.classList.add("low");anyLow=true;lab.title="অনিশ্চিত"+(c.alt!==null?" (বিকল্প: "+"০১২৩৪৫৬৭৮৯"[c.alt]+")":"");}
+        wrap.append(cv,lab);rowDiv.appendChild(wrap);
+      });
+    });
+    boxNumber.value=numRow?numRow.text.replace(/\?/g,""):"";
+    boxDob.value=dobRow?fmtDob(dobRow.text):"";
+    boxCard.hidden=false;
+    const msgs=[];
+    if(numRow&&numRow.text.includes("?")) msgs.push("কিছু বাক্স পড়া যায়নি।");
+    if(anyLow) msgs.push("লাল ঘরের অঙ্ক অনিশ্চিত। ছবির সঙ্গে মিলিয়ে নিচের ঘরে ঠিক করুন।");
+    if(!anyLow&&numRow) {boxHint.classList.add("ok");msgs.push("সব বাক্স নিশ্চিতভাবে পড়া গেছে। তবুও মূল সনদের সঙ্গে একবার মিলিয়ে নিন।");}
+    boxHint.textContent=msgs.join(" ");
+    return {numRow,dobRow};
+  }
+  function checkYear(){
+    const n=boxNumber.value.replace(/\D/g,""),d=boxDob.value.trim();
+    if(n.length>=4&&/^\d\d\/\d\d\/\d{4}$/.test(d)&&n.slice(0,4)!==d.slice(6)){
+      boxHint.className="box-hint";boxHint.textContent="⚠️ নম্বরের প্রথম ৪ অঙ্ক ("+n.slice(0,4)+") জন্মসালের ("+d.slice(6)+") সঙ্গে মিলছে না। কোনো অঙ্ক ভুল হতে পারে।";
+    }
+  }
+  boxNumber.addEventListener("input",()=>{sendBtn.disabled=false;checkYear();});
+  boxDob.addEventListener("input",()=>{sendBtn.disabled=false;checkYear();});
+
   btn.addEventListener("click",async()=>{
     if(!currentFile) return;
-    btn.disabled=true;sendBtn.disabled=true;prog.style.display="block";bar.style.width="3%";
+    btn.disabled=true;sendBtn.disabled=true;prog.style.display="block";bar.style.width="4%";
+    let box=null,ocrCanvas=null;
     try{
+      setStatus("নম্বরের বাক্স খোঁজা হচ্ছে...");
+      const im=await loadImage(currentFile);
+      try{
+        box=await BoxReader.readBoxes(im);
+        showBoxes(box);
+        ocrCanvas=BoxReader.flatten(box.canvas);
+        bar.style.width="12%";
+        if(!boxCard.hidden) sendBtn.disabled=false;
+      }catch(e){box=null;}
       setStatus("OCR ইঞ্জিন লোড হচ্ছে...");
       await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
       if(!worker){
         worker=await Tesseract.createWorker("ben+eng",1,{logger:m=>{
-          if(m.status==="recognizing text"){bar.style.width=(10+Math.round(m.progress*88))+"%";setStatus("ছবি পড়া হচ্ছে... "+Math.round(m.progress*100)+"%");}
-          else if(m.status&&/loading|initializ/i.test(m.status)){bar.style.width=Math.max(5,Math.round((m.progress||0)*10))+"%";setStatus("বাংলা ভাষার ডেটা লোড হচ্ছে (প্রথমবার একটু সময় লাগবে)...");}
+          if(m.status==="recognizing text"){bar.style.width=(15+Math.round(m.progress*83))+"%";setStatus("লেখা পড়া হচ্ছে... "+Math.round(m.progress*100)+"%");}
+          else if(m.status&&/loading|initializ/i.test(m.status)){bar.style.width=Math.max(12,Math.round((m.progress||0)*15))+"%";setStatus("বাংলা ভাষার ডেটা লোড হচ্ছে (প্রথমবার একটু সময় লাগবে)...");}
         }});
       }
-      const blob=await preprocess(currentFile);
-      const r=await worker.recognize(blob);
+      const src=ocrCanvas||await (async()=>{const c=document.createElement("canvas");const i2=await loadImage(currentFile);c.width=i2.width;c.height=i2.height;c.getContext("2d").drawImage(i2,0,0);return c;})();
+      const r=await worker.recognize(src);
       const text=(r.data.text||"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
       out.value=text;bar.style.width="100%";
-      if(text){sendBtn.disabled=false;setStatus("Scan শেষ। লেখা ঠিক আছে কি না দেখে ভুল থাকলে এখানেই ঠিক করুন, তারপর \"উপরের বক্সে পাঠান\" চাপুন।");}
-      else setStatus("কোনো লেখা পাওয়া যায়নি। আরও পরিষ্কার ও সোজা করে তোলা ছবি দিন।");
+      sendBtn.disabled=!(text||!boxCard.hidden);
+      setStatus(text?"Scan শেষ। বাক্সের অঙ্ক আর লেখা ঠিক আছে কি না দেখুন, ভুল থাকলে এখানেই ঠিক করুন, তারপর \"উপরের বক্সে পাঠান\" চাপুন।":"লেখা পাওয়া যায়নি। আরও পরিষ্কার ও সোজা ছবি দিন।");
     }catch(e){
-      setStatus("Scan করা যায়নি। ইন্টারনেট সংযোগ ঠিক আছে কি না দেখুন, তারপর আবার চেষ্টা করুন।");
+      if(!boxCard.hidden){sendBtn.disabled=false;setStatus("লেখা পড়া যায়নি (ইন্টারনেট লাগে), কিন্তু নম্বরের বাক্স পড়া গেছে। নম্বর যাচাই করে \"উপরের বক্সে পাঠান\" চাপতে পারেন।");}
+      else setStatus("Scan করা যায়নি। ইন্টারনেট সংযোগ ঠিক আছে কি না দেখুন, তারপর আবার চেষ্টা করুন।");
     }finally{
       btn.disabled=false;setTimeout(()=>{prog.style.display="none";},600);
     }
   });
-  out.addEventListener("input",()=>{sendBtn.disabled=!out.value.trim();});
+  out.addEventListener("input",()=>{sendBtn.disabled=!(out.value.trim()||!boxCard.hidden);});
   sendBtn.addEventListener("click",()=>{
-    if(!out.value.trim()) return;
-    inputText.value=out.value;
+    const lines=[];
+    if(!boxCard.hidden){
+      const n=boxNumber.value.replace(/\D/g,""),d=boxDob.value.trim();
+      if(n) lines.push("জন্ম নিবন্ধন নম্বর: "+n);
+      if(d) lines.push("জন্ম তারিখ: "+d);
+    }
+    const body=out.value.trim();
+    if(!lines.length&&!body) return;
+    inputText.value=lines.concat(body?[body]:[]).join("\n");
+    inputText.scrollTop=0;inputText.focus();
     window.scrollTo({top:0,behavior:"smooth"});
-    inputText.focus();
-    statusText.textContent="Scan করা লেখা বসানো হয়েছে। এখন নিচের Mode বাটন চাপুন।";
+    statusText.textContent="Scan করা লেখা বসানো হয়েছে। এখন বাটন চাপুন।";
   });
 })();
