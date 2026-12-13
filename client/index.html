@@ -14,89 +14,85 @@
       <div class="brand-copy">
         <div class="brand-name">SANJID</div>
         <h1>SMART INFORMATION FORMATTER</h1>
-        <p>BUILD BY SANJID · NID & BIRTH REGISTRATION</p>
       </div>
+      <p class="brand-by">BUILD BY SANJID</p>
     </header>
 
+    <!-- দুই কলাম: বামে বাটন + Paste বক্স, ডানে ফলাফল। পুরোটা এক স্ক্রিনে, স্ক্রল লাগে না। -->
     <div class="layout">
-      <!-- বাম: সব বাটন উপরে, তার নিচে Paste বক্স -->
-      <section class="panel input-panel">
-        <div class="section-heading">
-          <div>
-            <span class="eyebrow">INPUT</span>
-            <h2>OCR Text Paste করুন</h2>
-            <p>Google Lens থেকে কপি করা লেখা এখানে দিন।</p>
-          </div>
-        </div>
-
+      <section class="panel col-left">
         <div class="mode-actions">
           <button id="selfNidBtn" class="btn btn-green" type="button"><span class="mode-ico">🪪</span><span class="mode-text"><b>নিজ NID</b><small>৮টি তথ্য</small></span></button>
           <button id="otherNidBtn" class="btn btn-blue" type="button"><span class="mode-ico">👤</span><span class="mode-text"><b>অন্য NID</b><small>৬টি তথ্য</small></span></button>
           <button id="birthBtn" class="btn btn-purple" type="button"><span class="mode-ico">📄</span><span class="mode-text"><b>জন্ম নিবন্ধন</b><small>৬টি তথ্য</small></span></button>
         </div>
-
         <div class="input-actions">
           <button id="pasteBtn" class="btn btn-soft" type="button">📋 Paste</button>
           <button id="clearBtn" class="btn btn-danger-soft" type="button">✕ Clear All</button>
         </div>
-
-        <textarea id="inputText" rows="10" spellcheck="false" aria-label="আপনার তথ্য"
-          placeholder="এখানে Google Lens থেকে কপি করা NID অথবা জন্মনিবন্ধনের লেখা Paste করুন..."></textarea>
+        <textarea id="inputText" spellcheck="false" aria-label="আপনার তথ্য"
+          placeholder="Google Lens থেকে কপি করা NID অথবা জন্মনিবন্ধনের লেখা এখানে Paste করুন..."></textarea>
         <p id="status" class="status" role="status" aria-live="polite"></p>
       </section>
 
-      <!-- ডান: আউটপুট -->
-      <section class="panel result-panel">
+      <section class="panel col-right">
         <div id="emptyState" class="empty-state">
           <div class="empty-ico">✨</div>
           <h2>ফলাফল এখানে আসবে</h2>
           <p>লেখা Paste করে একটা বাটন চাপুন।</p>
         </div>
-        <div id="resultCard" hidden>
-          <div class="section-heading result-heading">
-            <div>
-              <span class="eyebrow">OUTPUT</span>
-              <h2>Formatted Information</h2>
-              <p>কপির আগে মূল ডকুমেন্টের সঙ্গে মিলিয়ে নিন।</p>
-            </div>
-            <button id="copyAllBtn" class="btn btn-dark" type="button">সব তথ্য Copy করুন</button>
+        <div id="resultCard" class="result-card" hidden>
+          <div class="result-head">
+            <div class="result-title"><span class="eyebrow">OUTPUT</span><h2>Formatted Information</h2></div>
+            <button id="copyAllBtn" class="btn btn-dark" type="button">সব Copy</button>
           </div>
           <div id="resultList" class="result-list"></div>
-          <p class="verification-note">⚠️ OCR-এর ভুল থাকতে পারে। বিশেষ করে নম্বর ও জন্মতারিখ মূল সনদের সঙ্গে যাচাই করুন।</p>
+          <p class="verification-note">⚠️ নম্বর ও জন্মতারিখ মূল সনদের সঙ্গে মিলিয়ে নিন।</p>
         </div>
       </section>
     </div>
 
+    <!-- একদম নিচে: শুধু Scan -->
     <section class="panel scan-panel" id="scanPanel">
-      <div class="section-heading">
-        <div>
-          <span class="eyebrow">SCAN · OPTIONAL</span>
-          <h2>ছবি থেকে লেখা বের করুন</h2>
-          <p>Google Lens বাংলা সংখ্যা (১২৩) ধরতে না পারলে এখানে ছবি দিন। ছবি আপনার ব্রাউজারেই পড়া হয়।</p>
-        </div>
+      <div class="scan-head">
+        <div><span class="eyebrow">SCAN · OPTIONAL</span><h2>ছবি থেকে লেখা বের করুন</h2>
+          <p>Google Lens বাংলা সংখ্যা ধরতে না পারলে ছবি দিন। নম্বরের বাক্সগুলো আলাদা করে পড়া হয়। সবকিছু আপনার ব্রাউজারেই হয়।</p></div>
         <span class="step-icon">📷</span>
       </div>
-      <label class="dropzone" id="dropzone" for="scanFile">
-        <span class="dz-ico">🖼️</span>
-        <b>ছবি বেছে নিন বা এখানে ছেড়ে দিন</b>
-        <span>NID বা জন্মনিবন্ধনের পরিষ্কার ছবি (JPG / PNG)</span>
-      </label>
-      <input id="scanFile" type="file" accept="image/*" hidden>
-      <div class="scan-preview" id="scanPreview"><img id="scanImg" alt="নির্বাচিত ছবি"></div>
-      <div class="progress" id="scanProgress"><i id="scanBar"></i></div>
-      <div class="scan-actions">
-        <button id="scanBtn" class="btn btn-green" type="button" disabled>🔍 Scan করুন</button>
-        <button id="scanSendBtn" class="btn btn-soft" type="button" disabled>⬆ উপরের বক্সে পাঠান</button>
+      <div class="scan-grid">
+        <div class="scan-left">
+          <label class="dropzone" id="dropzone" for="scanFile">
+            <span class="dz-ico">🖼️</span><b>ছবি বেছে নিন বা এখানে ছেড়ে দিন</b>
+            <span>NID বা জন্মনিবন্ধনের সোজা ও পরিষ্কার ছবি</span>
+          </label>
+          <input id="scanFile" type="file" accept="image/*" hidden>
+          <div class="scan-preview" id="scanPreview"><img id="scanImg" alt="নির্বাচিত ছবি"></div>
+          <div class="progress" id="scanProgress"><i id="scanBar"></i></div>
+          <div class="scan-actions">
+            <button id="scanBtn" class="btn btn-green" type="button" disabled>🔍 Scan করুন</button>
+            <button id="scanSendBtn" class="btn btn-soft" type="button" disabled>⬆ উপরের বক্সে পাঠান</button>
+          </div>
+          <p id="scanStatus" class="scan-note" role="status" aria-live="polite">ছবি দিন, তারপর Scan চাপুন। প্রথমবার বাংলা ভাষার ডেটা নামাতে একটু সময় লাগে।</p>
+        </div>
+        <div class="scan-right">
+          <div id="boxCard" class="box-card" hidden>
+            <div class="box-title">🔢 নম্বরের বাক্স থেকে পড়া অঙ্ক</div>
+            <div id="boxCells" class="box-cells"></div>
+            <div class="box-fields">
+              <label>জন্ম নিবন্ধন নম্বর<input id="boxNumber" inputmode="numeric" autocomplete="off" spellcheck="false"></label>
+              <label>জন্মতারিখ (বাক্স)<input id="boxDob" autocomplete="off" spellcheck="false" placeholder="DD/MM/YYYY"></label>
+            </div>
+            <p id="boxHint" class="box-hint"></p>
+          </div>
+          <textarea id="scanText" spellcheck="false" placeholder="Scan করা লেখা এখানে আসবে। ভুল থাকলে নিজে ঠিক করে নিতে পারবেন..."></textarea>
+        </div>
       </div>
-      <textarea id="scanText" rows="6" spellcheck="false" placeholder="Scan করা লেখা এখানে আসবে। ভুল থাকলে নিজে ঠিক করে নিতে পারবেন..."></textarea>
-      <p id="scanStatus" class="scan-note" role="status" aria-live="polite">প্রথমবার Scan-এ ভাষার ডেটা নামাতে একটু সময় লাগে। এরপর দ্রুত হবে। Scan-এর পরে নম্বর ও তারিখ অবশ্যই মূল সনদের সঙ্গে মিলিয়ে নিন।</p>
     </section>
 
-    <footer>
-      <strong>SANJID</strong>
-      <span>Smart NID & Birth Registration Text Formatter</span>
-    </footer>
+    <footer><strong>SANJID</strong><span>Smart NID & Birth Registration Text Formatter</span></footer>
   </main>
+  <script src="/digitmodel.js"></script>
+  <script src="/boxreader.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
