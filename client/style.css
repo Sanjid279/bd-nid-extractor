@@ -2,6 +2,7 @@
   --gap:12px;font-family:Inter,system-ui,-apple-system,"Noto Sans Bengali","Noto Sans",sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{color:var(--ink);background:radial-gradient(900px 420px at 90% -10%,#cdeee0 0,transparent 60%),radial-gradient(700px 380px at -10% 10%,#dff3ea 0,transparent 55%),var(--bg);min-height:100vh}
 button,textarea,input{font:inherit}
 [hidden]{display:none!important}
@@ -54,8 +55,8 @@ textarea::placeholder{color:#9bb0a6}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .result-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 .result-title h2{margin-top:3px}
-.result-list{flex:1;min-height:0;overflow:auto;display:grid;gap:10px;align-content:start;padding-right:2px}
-.result-group{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.result-list{flex:1;min-height:0;overflow:auto;display:grid;grid-auto-rows:max-content;gap:10px;align-content:start;padding-right:2px;-webkit-overflow-scrolling:touch}
+.result-group{flex-shrink:0;min-height:min-content;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
 .result-group-title{font-size:12.5px;margin:0;padding:9px 12px;background:linear-gradient(90deg,#e9f7f0,#f5fbf8);color:#07583f;border-bottom:1px solid var(--line)}
 .result-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #edf4f0}
 .result-row:last-child{border-bottom:0}
@@ -119,4 +120,22 @@ footer{display:flex;justify-content:center;gap:8px;align-items:center;color:#7f9
 @media(max-width:430px){
   .layout{grid-template-columns:1fr;height:auto}
   .col-left textarea{min-height:200px}.col-right{min-height:300px}
+}
+
+/* very narrow screens (small phones, tiny split windows): fields stack so long numbers are never cut */
+@media(max-width:380px){
+  .box-fields{grid-template-columns:1fr}
+  .box-fields input{font-size:13px;letter-spacing:0}
+  .brand-copy h1{letter-spacing:.8px;font-size:8.5px}
+  .brand-name{letter-spacing:2.5px}
+}
+
+/* short windows: let the page grow instead of scrolling inside the columns, so nothing looks cut off */
+@media(max-height:640px){
+  .layout{height:auto;min-height:0}
+  .col-left,.col-right{overflow:visible}
+  .col-left textarea{flex:none;min-height:170px}
+  .result-card{height:auto}
+  .result-list{flex:none;overflow:visible}
+  .col-right{min-height:240px}
 }
