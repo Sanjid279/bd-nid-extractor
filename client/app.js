@@ -276,56 +276,253 @@ function englishNameCandidate(lines, labelRegex){
 function normalizePersonName(s){
   return cleanLine(s).replace(/^[,;:：–—-]+|[,;:：–—-]+$/g,"").replace(/\s+/g," ");
 }
+/* ================= Generic labelled-field engine =================
+   Finds labels (Bangla / English, OCR-damaged ones too) anywhere in a line, takes the value after them
+   (same line, next line, or later when all labels come first), and sorts everything by FIELD, not by position.
+   Anything it cannot place stays in `orphans` for the position-based fallbacks. */
+const ENG_MONTHS={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+const BN_MONTHS2={"জানুয়ারি":1,"জানুয়ারী":1,"জানুয়ারি":1,"ফেব্রুয়ারি":2,"ফেব্রুয়ারী":2,"ফেব্রুয়ারি":2,"মার্চ":3,"এপ্রিল":4,"মে":5,"জুন":6,"জুলাই":7,"আগস্ট":8,"আগষ্ট":8,"সেপ্টেম্বর":9,"অক্টোবর":10,"নভেম্বর":11,"ডিসেম্বর":12};
+function findDate(str){
+  const t=digits(cleanLine(str)).replace(/(\d)(?:st|nd|rd|th)\b/gi,"$1");
+  let m;
+  if((m=t.match(/(?<!\d)(\d{4})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{1,2})(?!\d)/))){const v=validDate(+m[3],+m[2],+m[1]);if(v)return v;}
+  if((m=t.match(/(?<!\d)(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{4})(?!\d)/))){const v=validDate(+m[1],+m[2],+m[3]);if(v)return v;}
+  if((m=t.match(/(?<!\d)(\d{1,2})[\s]+(\d{1,2})[\s]+(\d{4})(?!\d)/))){const v=validDate(+m[1],+m[2],+m[3]);if(v)return v;}
+  if((m=t.match(/(?<!\d)(\d{1,2})[\s,.\-\/]*([A-Za-z]{3,9})\.?[\s,.\-\/]*(\d{4})(?!\d)/))&&ENG_MONTHS[m[2].toLowerCase()]){const v=validDate(+m[1],ENG_MONTHS[m[2].toLowerCase()],+m[3]);if(v)return v;}
+  if((m=t.match(/([A-Za-z]{3,9})\.?[\s,.\-\/]*(\d{1,2})[\s,.\-\/]+(\d{4})(?!\d)/))&&ENG_MONTHS[m[1].toLowerCase()]){const v=validDate(+m[2],ENG_MONTHS[m[1].toLowerCase()],+m[3]);if(v)return v;}
+  if((m=t.match(/(?<!\d)(\d{1,2})\s*([\u0980-\u09FF]+)[\s,.\-\/]*(\d{4})(?!\d)/))&&BN_MONTHS2[m[2]]){const v=validDate(+m[1],BN_MONTHS2[m[2]],+m[3]);if(v)return v;}
+  return parseBanglaWordsDate(str)||parseEnglishWordsDate(str)||"";
+}
+// number made of digit groups (spaces / hyphens inside are ignored). `min` = shortest accepted length.
+function findIdNumber(str,min){
+  const t=digits(cleanLine(str));
+  const groups=t.match(/\d[\d \-]{5,}\d|\d{6,}/g)||[];
+  let best="";
+  for(const g of groups){
+    const n=g.replace(/\D/g,"");
+    if(n.length<min||n.length>20) continue;
+    if([17,13,10].includes(n.length)) return n;
+    if(!best) best=n;
+  }
+  return best;
+}
+
+const P=(field,kind,phrase,opt={})=>Object.assign({field,kind,words:phrase.split(" ").map(w=>w.split("|")),n:phrase.split(" ").length},opt);
+const PHRASES=[
+  // ---- own name ----
+  P("name","name","name"),P("name","name","full name"),P("name","name","name english",{hint:"en"}),P("name","name","name en",{hint:"en"}),
+  P("name","name","name bangla",{hint:"bn"}),P("name","name","name bn",{hint:"bn"}),P("name","name","english name",{hint:"en"}),P("name","name","bangla name",{hint:"bn"}),
+  P("name","name","নাম"),P("name","name","নাম বাংলা",{hint:"bn"}),P("name","name","নাম ইংরেজি",{hint:"en"}),P("name","name","নাম (বাংলা)",{hint:"bn"}),
+  // ---- father ----
+  P("father","name","father"),P("father","name","fathers name"),P("father","name","father name"),P("father","name","father en",{hint:"en"}),P("father","name","father bn",{hint:"bn"}),
+  P("father","name","পিতা|সিতা|পিডা|পিভা|শিতা|পিতা/স্বামী"),P("father","name","পিতার|সিতার|পিডার|পিভার নাম"),P("father","name","বাবা",{needSep:true}),P("father","name","বাবার নাম"),
+  // ---- mother ----
+  P("mother","name","mother"),P("mother","name","mothers name"),P("mother","name","mother name"),P("mother","name","mother en",{hint:"en"}),P("mother","name","mother bn",{hint:"bn"}),
+  P("mother","name","মাতা|মাভা|মাডা|মাতো"),P("mother","name","মাতার|মাভার|মাডার নাম"),P("mother","name","মা",{needSep:true}),P("mother","name","মায়ের|মাযের নাম"),
+  // ---- date of birth ----
+  P("dob","date","date of birth"),P("dob","date","dob"),P("dob","date","birth date"),P("dob","date","জন্ম তারিখ"),P("dob","date","জন্মতারিখ"),P("dob","words","জন্ম তারিখ কথায়"),
+  P("dob","date","born",{needSep:true}),
+  P("dob","words","কথায়|কথায়"),P("dob","words","in word|in words"),P("dob","words","date of birth in words"),
+  // ---- NID ----
+  P("nid","num","nid"),P("nid","num","nid no"),P("nid","num","nid number"),P("nid","num","nid card no"),P("nid","num","nid card number"),P("nid","num","national id"),P("nid","num","national id no"),
+  P("nid","num","national id number"),P("nid","num","national id card no"),P("nid","num","id no"),P("nid","num","id number"),P("nid","num","id card no"),P("nid","num","smart card no"),P("nid","num","id",{needSep:true}),
+  P("nid","num","জাতীয় পরিচয়পত্র নম্বর"),P("nid","num","জাতীয় পরিচয়পত্র নং"),P("nid","num","জাতীয় পরিচয় পত্র নম্বর"),P("nid","num","জাতীয় পরিচয় পত্র নং"),P("nid","num","জাতীয় পরিচয়পত্র"),
+  P("nid","num","এনআইডি নম্বর"),P("nid","num","এনআইডি নং"),P("nid","num","এনআইডি"),P("nid","num","পরিচয়পত্র নম্বর"),
+  // ---- birth registration number ----
+  P("brn","num","birth registration number"),P("brn","num","birth registration no"),P("brn","num","birth registration"),P("brn","num","birth reg no"),P("brn","num","brn"),
+  P("brn","num","জন্ম নিবন্ধন নম্বর"),P("brn","num","জন্মনিবন্ধন নম্বর"),P("brn","num","জন্ম নিবন্ধন নং"),P("brn","num","জন্মনিবন্ধন নং"),P("brn","num","জন্ম নিবন্ধন সনদ নম্বর"),P("brn","num","জন্ম নিবন্ধন"),
+  P("brnc","num","registration number"),P("brnc","num","registration no"),
+  // ---- things we read past but never use ----
+  P("ign","date","date of registration"),P("ign","date","registration date"),P("ign","date","date of issuance"),P("ign","date","date of issue"),P("ign","date","issue date"),P("ign","date","issuance date"),
+  P("ign","date","date of expiry"),P("ign","date","নিবন্ধনের তারিখ"),P("ign","date","নিবন্ধন তারিখ"),P("ign","date","সনদ ইস্যুর তারিখ"),P("ign","date","সনদ প্রদানের তারিখ"),P("ign","date","ইস্যুর তারিখ"),
+  P("ign","num","register no"),P("ign","num","register number"),P("ign","num","নিবন্ধন বহি নম্বর"),P("ign","num","নিবন্ধন বহি নং"),P("ign","num","নিবন্ধন বহি"),P("ign","num","order of child"),P("ign","num","সন্তানের ক্রম"),P("ign","num","serial no"),
+  P("ign","text","sex"),P("ign","text","gender"),P("ign","text","লিঙ্গ"),P("ign","text","nationality"),P("ign","text","জাতীয়তা"),P("ign","text","place of birth"),P("ign","text","জন্মস্থান"),P("ign","text","জন্ম স্থান"),
+  P("ign","text","address"),P("ign","text","ঠিকানা"),P("ign","text","permanent address"),P("ign","text","present address"),P("ign","text","স্থায়ী ঠিকানা"),P("ign","text","বর্তমান ঠিকানা"),
+  P("ign","text","religion"),P("ign","text","ধর্ম"),P("ign","text","blood group"),P("ign","text","রক্তের গ্রুপ"),P("ign","text","occupation"),P("ign","text","পেশা"),P("ign","text","marital status"),P("ign","text","mobile"),P("ign","text","মোবাইল"),
+  // ---- parent + attribute (nationality / parent's ID numbers): the word alone, handled specially ----
+  P("fpos","pos","পিতার|সিতার|পিডার|পিভার|fathers"),P("mpos","pos","মাতার|মাভার|মাডার|মায়ের|mothers")
+].sort((a,b)=>b.n-a.n);
+
+const SEP_END=/[:：ঃ\-–—=]$/;
+function engNorm(t){return t.toLowerCase().replace(/['’`]/g,"").replace(/^[^\p{L}\p{N}\u0980-\u09FF]+/u,"").replace(/^[\(\[\{"“‘•!*#~_<>@^।+]+|[\)\]\}"”,;:：ঃ.|\-–—=]+$/g,"");}
+function engTokEq(tok,word){
+  if(tok===word) return true;
+  if(/[\u0980-\u09FF]/.test(word)||/[\u0980-\u09FF]/.test(tok)) return word.length>=6&&editDistance(tok,word)<=1;
+  const L=word.length;
+  return L>=5&&Math.abs(tok.length-L)<=2&&editDistance(tok,word)<=(L>=10?2:1);
+}
+function engSplit(line){
+  return line.replace(/([^\s:：])([:：])(?=\S)/g,"$1$2 ").split(/\s+/).filter(Boolean);
+}
+function engMatchAt(toks,i){
+  for(const ph of PHRASES){
+    if(i+ph.n>toks.length) continue;
+    let ok=true;
+    for(let k=0;k<ph.n&&ok;k++){
+      const tk=engNorm(toks[i+k]);
+      ok=ph.words[k].some(w=>engTokEq(tk,w));
+    }
+    if(!ok) continue;
+    const last=i+ph.n-1;
+    let len=ph.n,sep=SEP_END.test(toks[last]);
+    if(!sep&&toks[last+1]&&/^[:：\-–—=]+$/.test(toks[last+1])){sep=true;len++;}
+    if(ph.kind==="pos"){
+      // parent's possessive: "পিতার নাম" is the name label; "পিতার জাতীয়তা: …" / "মাতার জন্ম নিবন্ধন নম্বর:" are attributes to read past
+      const nx=toks[last+1]?engNorm(toks[last+1]):"";
+      const base=ph.field==="fpos"?"father":"mother";
+      if(nx==="নাম"||nx==="name"){
+        const ls=last+1;let s2=SEP_END.test(toks[ls]);let l2=ph.n+1;
+        if(!s2&&toks[ls+1]&&/^[:：\-–—=]+$/.test(toks[ls+1])){s2=true;l2++;}
+        return {field:base,kind:"name",len:l2,sep:s2};
+      }
+      if(!toks[last+1]) return {field:base,kind:"name",len:ph.n,sep:sep};
+      for(let j=last+1;j<Math.min(toks.length,last+8);j++){
+        let s3=SEP_END.test(toks[j]),l3=j-i+1;
+        if(!s3&&toks[j+1]&&/^[:：\-–—=]+$/.test(toks[j+1])){s3=true;l3++;}
+        if(s3){
+          const mid=toks.slice(i+1,j+1).join(" ").toLowerCase();
+          return {field:"ign",kind:/নম্বর|নং|number|no\b|id|nid|পরিচয়|নিবন্ধন|registration/.test(mid)?"num":"text",len:l3,sep:true};
+        }
+      }
+      return null;
+    }
+    return {field:ph.field,kind:ph.kind,hint:ph.hint,len,sep,needSep:ph.needSep,isWords:ph.kind==="words"};
+  }
+  return null;
+}
+function engScanLine(line){
+  const toks=engSplit(line),segs=[],pre=[];
+  let cur=null,i=0;
+  while(i<toks.length){
+    const m=engMatchAt(toks,i);
+    if(m&&(i===0||m.sep)&&!(m.needSep&&!m.sep)){
+      if(cur) segs.push(cur);
+      cur={label:m,value:[]};i+=m.len;continue;
+    }
+    (cur?cur.value:pre).push(toks[i]);i++;
+  }
+  if(cur) segs.push(cur);
+  const clean=v=>cleanLine(v.join(" ")).replace(/^[\s:：ঃ\-–—=|.•]+|[\s|•]+$/g,"").trim();
+  return {pre:clean(pre),segs:segs.map(s=>({label:s.label,value:clean(s.value)}))};
+}
+const COMMON_VALUES=/^(?:বাংলাদেশী|বাংলাদেশি|বাংলাদেশ|bangladeshi|bangladesh|পুরুষ|নারী|মহিলা|মেয়ে|ছেলে|male|female|ইসলাম|মুসলিম|হিন্দু|islam|muslim|hindu|বাংলাদেশী\.?)$/i;
+function engAccepts(kind,text){
+  const t=text.trim();
+  if(!t) return false;
+  if(kind==="name") return !/\d/.test(t)&&t.length>=2&&t.length<=70&&!COMMON_VALUES.test(t);
+  if(kind==="date") return !!findDate(t);
+  if(kind==="words") return !!(parseBanglaWordsDate(t)||parseEnglishWordsDate(t));
+  if(kind==="num") return /^[\d \-]+$/.test(digits(t))&&digits(t).replace(/\D/g,"").length>=8;
+  return true;
+}
+function engSplitScripts(v){
+  const bn=[],en=[];
+  for(const w of v.split(" ")){ (/[\u0980-\u09FF]/.test(w)?bn:en).push(w); }
+  return {bn:bn.join(" "),en:en.join(" ")};
+}
+function extractFields(raw){
+  const lines=linesOf(digits(String(raw||"")));
+  const R={junk:[],nameBn:"",nameEn:"",fatherBn:"",fatherEn:"",motherBn:"",motherEn:"",dob:"",dobSpoken:"",nid:"",brn:"",orphans:[],claimed:[],labeled:{}};
+  const queue=[];
+  const put=(label,value,li)=>{
+    const f=label.field;R.labeled[f]=true;
+    if(f==="name"||f==="father"||f==="mother"){
+      const k=f==="name"?"name":f;
+      let bn="",en="";
+      if(label.hint==="bn") bn=value; else if(label.hint==="en") en=value;
+      else { const s=engSplitScripts(value); bn=s.bn; en=s.en; }
+      if(bn&&en&&!namesMatch(en,bn)){ (R.junk=R.junk||[]).push({field:k,text:value}); R.claimed.push(li); return; }
+      const sb=k+"Bn",se=k+"En";
+      if(bn&&!R[sb]) R[sb]=bn;
+      if(en&&!R[se]) R[se]=en.toUpperCase();
+    }else if(f==="dob"){
+      if(label.kind==="words"){ const v=parseBanglaWordsDate(value)||parseEnglishWordsDate(value); if(v&&!R.dobSpoken) R.dobSpoken=v; }
+      else { const v=findDate(value); if(v&&!R.dob) R.dob=v; }
+    }else if(f==="nid"){ const n=findIdNumber(value,10); if(n&&!R.nid) R.nid=n; }
+    else if(f==="brn"){ const n=findIdNumber(value,13); if(n&&!R.brn) R.brn=n; }
+    else if(f==="brnc"){ const n=findIdNumber(value,13); if(n&&!R.brn&&n.length>=15) R.brn=n; }
+    R.claimed.push(li);
+  };
+  lines.forEach((line,li)=>{
+    const sc=engScanLine(line);
+    if(!sc.segs.length){
+      // a plain value line: give it to the first waiting label that accepts it (name-like lines prefer name labels)
+      const live=queue.filter(q=>li-q.line<=14);
+      const nameLike=engAccepts("name",line)&&!hasLatinJunk(line);
+      let idx=-1;
+      if(nameLike) idx=queue.findIndex(q=>li-q.line<=14&&q.label.kind==="name");
+      if(idx<0) idx=queue.findIndex(q=>li-q.line<=14&&q.label.kind!=="name"&&engAccepts(q.label.kind,line)&&(q.label.kind!=="text"||!nameLike||!queue.some(z=>z.label.kind==="name"&&li-z.line<=14)));
+      if(idx>=0&&live.length){ const q=queue.splice(idx,1)[0]; put(q.label,line,li); }
+      else R.orphans.push({text:line,idx:li});
+      return;
+    }
+    if(sc.pre) R.orphans.push({text:sc.pre,idx:li});
+    for(const s of sc.segs){
+      if(s.value&&(s.label.field==="ign"||engAccepts(s.label.kind==="name"?"name":s.label.kind,s.value)||s.label.kind==="words")){
+        put(s.label,s.value,li);
+      }else{
+        if(s.value) R.orphans.push({text:s.value,idx:li});
+        queue.push({label:s.label,line:li});
+      }
+    }
+  });
+  return R;
+}
+// Latin letters mixed into a Bangla line = OCR junk, not a name
+function hasLatinJunk(s){return /[\u0980-\u09FF]/.test(s)&&/[A-Za-z]/.test(s);}
+
+const HEADER_WORDS=/(?:গণপ্রজাতন্ত্রী|সরকার|জাতীয় পরিচয়|পরিচয় পত্র|পরিচয়পত্র|কার্যালয়|নিবন্ধক|পৌরসভা|ইউনিয়ন|সিটি কর্পোরেশন|কর্পোরেশন|উপজেলা|জেলা|বিভাগ|সনদ|বাংলাদেশ|স্মার্ট|কার্ড|স্বাক্ষর|তারিখ|ঠিকানা|গ্রাম|ডাকঘর|থানা|বিধি|দ্রষ্টব্য)/;
+const PARENT_FEMALE=/(?:বেগম|খাতুন|মোসাঃ|মোসা|মোছাঃ|মোছা|মোসাম্মৎ|বানু|আক্তার|আখতার)/;
+const PARENT_MALE_PREFIX=/^(?:মোঃ|মো:|মো\.|মোহাম্মদ|মুহাম্মদ|মোহাম্মাদ)/;
+// Bangla lines that could be a person's name (no digits, no Latin letters, not a heading / address / common value)
+function nameLikeBangla(x){
+  return hasBangla(x)&&!/[A-Za-z\d]/.test(x)&&!isLabel(x)&&!COMMON_VALUES.test(x)&&!HEADER_WORDS.test(x)&&!/[,।|\/()\[\]]/.test(x)&&x.split(" ").length<=5&&x.length<=60;
+}
+// Fill name/father/mother slots that have no label, by position: first = person, second = father, third = mother.
+function fillByPosition(d,orph){
+  const cands=orph.filter(nameLikeBangla);
+  const slots=["nameBn","fatherBn","motherBn"].filter(k=>!d[k]);
+  if(!cands.length||!slots.length) return;
+  let use=slots.slice();
+  // fewer candidates than empty slots: the person's own name is the one most likely to be missing
+  if(cands.length<use.length&&use[0]==="nameBn"&&use.length-cands.length===1) use=use.slice(1);
+  use.forEach((k,i)=>{ if(cands[i]) d[k]=cands[i]; });
+}
+function parentWarnings(d){
+  if(d.fatherBn&&PARENT_FEMALE.test(d.fatherBn)&&!PARENT_MALE_PREFIX.test(d.fatherBn)) d.warnings.push("পিতার নামে নারী-সূচক শব্দ ("+d.fatherBn+") আছে। বাবা ও মায়ের নাম উল্টো বসে থাকতে পারে, যাচাই করুন।");
+  if(d.motherBn&&PARENT_MALE_PREFIX.test(d.motherBn)&&!PARENT_FEMALE.test(d.motherBn)) d.warnings.push("মাতার নামে পুরুষ-সূচক শব্দ ("+d.motherBn+") আছে। বাবা ও মায়ের নাম উল্টো বসে থাকতে পারে, যাচাই করুন।");
+}
+function junkWarnings(d,E){
+  const L={name:"নাম",father:"পিতার নাম",mother:"মাতার নাম"};
+  for(const j of E.junk) d.warnings.push((L[j.field]||j.field)+" OCR-এ ভাঙা এসেছে (\""+j.text+"\")। মূল ডকুমেন্ট দেখে নিজে লিখুন।");
+}
 function parseNid(raw){
-  const lines=linesOf(raw),d=emptyData();
-  const dateLine=/^(?:date of birth|dob|জন্ম তারিখ|জন্মতারিখ)\s*[:：ঃ–—-]?\s*(.*)$/i;
-  for(let i=0;i<lines.length;i++){
-    const m=lines[i].match(dateLine);
-    if(m){
-      d.dob=parseDate(m[1])||parseDate(lines[i+1]||"");
-      if(d.dob) break;
-    }
-  }
-  const idLabel=/^(?:nid(?:\s*(?:number|no\.?))?|national id(?:\s*(?:number|no\.?))?|id(?:\s*(?:number|no\.?))?|জাতীয় পরিচয়পত্র নম্বর|জাতীয় পরিচয়পত্র নম্বর)\s*[:：ঃ–—-]?\s*(.*)$/i;
-  for(let i=0;i<lines.length;i++){
-    const m=lines[i].match(idLabel);
-    if(m){
-      const candidate=(m[1]||"")+" "+(lines[i+1]||"");
-      const n=digits(candidate).replace(/\D/g,"");
-      if([10,13,17].includes(n.length)){d.nid=n;break;}
-    }
-  }
+  const E=extractFields(raw),d=emptyData();
+  d.dob=E.dob||E.dobSpoken;
+  d.nid=E.nid;
+  d.nameBn=E.nameBn;d.nameEn=E.nameEn;d.fatherBn=E.fatherBn;d.fatherEn=E.fatherEn;d.motherBn=E.motherBn;d.motherEn=E.motherEn;
+  const orph=E.orphans.map(o=>o.text);
   if(!d.nid){
-    for(const line of lines){
-      if(/(?:birth registration|জন্ম নিবন্ধন)/i.test(line)) continue;
-      const n=digits(line).replace(/\D/g,"");
+    for(const o of orph){
+      if(!/^[\d \-]+$/.test(digits(o))) continue;
+      const n=findIdNumber(o,10);
       if([10,13,17].includes(n.length)){d.nid=n;break;}
     }
   }
-  d.nameBn=valueAfterLabel(lines,/^(?:নাম|name\s*bn)\s*[:：ঃ–—-]?\s*(.*)$/i,{script:"bn"});
-  d.nameEn=englishNameCandidate(lines,/^(?:name(?:\s*en)?|english name)\s*[:：ঃ–—-]?\s*(.*)$/i);
-  d.fatherBn=valueAfterLabel(lines,/^(?:পিতার নাম|পিতা|বাবার নাম|বাবা|father(?:'s)?\s*name|father)\s*[:：ঃ–—-]?\s*(.*)$/i,{script:"bn"});
-  d.motherBn=valueAfterLabel(lines,/^(?:মাতার নাম|মাতা|মায়ের নাম|মায়ের নাম|মা|mother(?:'s)?\s*name|mother)\s*[:：ঃ–—-]?\s*(.*)$/i,{script:"bn"});
-  d.fatherEn=englishNameCandidate(lines,/^(?:father(?:'s)?\s*name|father\s*en)\s*[:：ঃ–—-]?\s*(.*)$/i);
-  d.motherEn=englishNameCandidate(lines,/^(?:mother(?:'s)?\s*name|mother\s*en)\s*[:：ঃ–—-]?\s*(.*)$/i);
-
-  const ignored=/^(?:জাতীয়তা|জাতীয়তা|nationality|sex|লিঙ্গ|জন্মস্থান|জন্ম স্থান|স্থায়ী ঠিকানা|স্থায়ী ঠিকানা|ঠিকানা|address|present address|permanent address|নিবন্ধন|সনদ|পেশা|রক্তের গ্রুপ)/i;
-  const candidates=lines.filter(x=>hasBangla(x)&&!ignored.test(x)&&!isLabel(x)&&!/\d/.test(x)&&x.length<70);
-  if(!d.nameBn&&candidates.length) d.nameBn=candidates[0];
-  const leftover=candidates.filter(x=>x!==d.nameBn);
-  if(!d.fatherBn&&leftover.length) d.fatherBn=leftover[0];
-  if(!d.motherBn&&leftover.length>1) d.motherBn=leftover[1];
-
-  if(d.nameEn&&!namesMatch(d.nameEn,d.nameBn)) d.nameEn="";
-  if(d.fatherEn&&!namesMatch(d.fatherEn,d.fatherBn)) d.fatherEn="";
-  if(d.motherEn&&!namesMatch(d.motherEn,d.motherBn)) d.motherEn="";
+  if(!d.dob){ for(const o of orph){ const v=findDate(o); if(v){d.dob=v;break;} } }
+  fillByPosition(d,orph);
+  if(d.nameEn&&!namesMatch(d.nameEn,d.nameBn)&&d.nameBn) d.nameEn="";
+  if(d.fatherEn&&!namesMatch(d.fatherEn,d.fatherBn)&&d.fatherBn) d.fatherEn="";
+  if(d.motherEn&&!namesMatch(d.motherEn,d.motherBn)&&d.motherBn) d.motherEn="";
   if(!d.nameEn&&d.nameBn)d.nameEn=transliterate(d.nameBn);
   if(!d.fatherEn&&d.fatherBn)d.fatherEn=transliterate(d.fatherBn);
   if(!d.motherEn&&d.motherBn)d.motherEn=transliterate(d.motherBn);
+  if(d.nid&&![10,13,17].includes(d.nid.length)) d.warnings.push("NID নম্বর "+d.nid.length+" ডিজিটের এসেছে (সাধারণত ১০, ১৩ বা ১৭)। যাচাই করুন।");
+  junkWarnings(d,E);parentWarnings(d);
   return d;
 }
 
-function parseBirthRegistration(raw){
+function parseBirthCore(raw){
   const lines=linesOf(raw),d=emptyData();
   // Number: collect only the consecutive numeric blocks immediately following the BR-number label.
   const brLabel=/^(?:birth registration number|জন্ম নিবন্ধন নম্বর)\s*[:：ঃ–—-]?\s*(.*)$/i;
@@ -403,7 +600,6 @@ function parseBirthRegistration(raw){
   d.dob=spokenDob||numericDob;
   if(spokenDob&&numericDob&&spokenDob!==numericDob) d.warnings.push("কথায় লেখা জন্মতারিখ ("+spokenDob+") আর সংখ্যার তারিখ ("+numericDob+") মিলছে না। মূল সনদ দেখে যাচাই করুন।");
   else if(!spokenDob&&numericDob&&/(?:কথায়|in word)/i.test(raw)) d.warnings.push("কথায় লেখা তারিখ পড়া যায়নি, তাই শুধু সংখ্যার তারিখ নেওয়া হয়েছে। মূল সনদের সঙ্গে যাচাই করুন।");
-  if(!d.dob) d.warnings.push("জন্মতারিখ নিশ্চিতভাবে পাওয়া যায়নি। হাতে যাচাই করুন।");
 
   // Explicit child name in Bangla.
   for(let i=0;i<lines.length;i++){
@@ -474,7 +670,7 @@ function parseBirthRegistration(raw){
     // Avoid interpreting English name as Bangla; keep the field blank if no Bangla text exists.
     d.nameBn="";
   }
-  return finishBirth(d);
+  return d;
 }
 function finishBirth(d){
   const labels={nameBn:"শিশুর নাম",fatherBn:"পিতার নাম",motherBn:"মাতার নাম"};
@@ -486,6 +682,7 @@ function finishBirth(d){
     }
     d[k]=v;
   }
+  if(!d.dob) d.warnings.push("জন্মতারিখ নিশ্চিতভাবে পাওয়া যায়নি। হাতে যাচাই করুন।");
   if(d.nameGuessed) d.warnings.push("শিশুর নাম Label ছাড়াই ধরা হয়েছে, মূল সনদের সঙ্গে মিলিয়ে নিন।");
   delete d.nameGuessed;
   if(!d.nameEn&&d.nameBn)d.nameEn=transliterate(d.nameBn);
@@ -493,6 +690,23 @@ function finishBirth(d){
   if(!d.nid) d.warnings.push("জন্ম নিবন্ধন নম্বর পাওয়া যায়নি।");
   else if(d.nid.length!==17) d.warnings.push("জন্ম নিবন্ধন নম্বর "+d.nid.length+" ডিজিটের এসেছে (সাধারণত ১৭)। নম্বরের কোনো অংশ বাদ বা বাড়তি হয়েছে কি না যাচাই করুন।");
   return d;
+}
+
+function parseBirthRegistration(raw){
+  const d=parseBirthCore(raw),E=extractFields(raw);
+  // date: the legacy logic already checks spoken vs numeric; fill / cross-check with the generic engine
+  if(!d.dob) d.dob=E.dobSpoken||E.dob;
+  if(E.dobSpoken&&E.dob&&E.dobSpoken!==E.dob&&!d.warnings.some(w=>/মিলছে না/.test(w))) d.warnings.push("কথায় লেখা জন্মতারিখ ("+E.dobSpoken+") আর সংখ্যার তারিখ ("+E.dob+") মিলছে না। মূল সনদ দেখে যাচাই করুন।");
+  // registration number: a clean labelled 17-digit value wins, otherwise keep the fragment-joining result
+  if(E.brn&&E.brn.length===17) d.nid=E.brn;
+  else if(!d.nid||d.nid.length<13) d.nid=E.brn||d.nid;
+  // names: values that sit behind an explicit label are trusted
+  if(E.nameBn) d.nameBn=E.nameBn;
+  if(E.fatherBn) d.fatherBn=E.fatherBn;
+  if(E.motherBn) d.motherBn=E.motherBn;
+  if(E.nameEn&&(!d.nameBn||namesMatch(E.nameEn,d.nameBn))) d.nameEn=E.nameEn;
+  junkWarnings(d,E);
+  return finishBirth(d);
 }
 
 function makeRow(field,value){
@@ -616,8 +830,9 @@ copyAllBtn.addEventListener("click",async()=>{
         const cv=document.createElement("canvas");cv.width=30;cv.height=40;
         const b=c.box,cw=b.x1-b.x0,chh=b.y1-b.y0;
         cv.getContext("2d").drawImage(box.canvas,b.x0+cw*0.1,b.y0+chh*0.08,cw*0.8,chh*0.84,0,0,30,40);
-        const lab=document.createElement("b");lab.textContent=c.d===null?"?":"০১২৩৪৫৬৭৮৯"[c.d];
-        if(c.d===null||c.p<0.8){wrap.classList.add("low");anyLow=true;lab.title="অনিশ্চিত"+(c.alt!==null?" (বিকল্প: "+"০১২৩৪৫৬৭৮৯"[c.alt]+")":"");}
+        const lab=document.createElement("b");const SET=row.script==="latin"?"0123456789":"০১২৩৪৫৬৭৮৯";
+        lab.textContent=c.d===null?"?":SET[c.d];
+        if(c.d===null||c.p<0.8){wrap.classList.add("low");anyLow=true;lab.title="অনিশ্চিত"+(c.alt!==null?" (বিকল্প: "+SET[c.alt]+")":"");}
         wrap.append(cv,lab);rowDiv.appendChild(wrap);
       });
     });
