@@ -92,9 +92,9 @@ textarea::placeholder{color:#9bb0a6}
 .bc canvas{width:30px;height:40px;border:1px solid #d3e6dc;border-radius:5px;background:#fff;display:block}
 .bc b{display:block;font-size:14px;margin-top:2px;color:#0f2a20}
 .bc.low canvas{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d33}.bc.low b{color:#c4262b}
-.box-fields{display:grid;grid-template-columns:1.6fr 1fr;gap:8px;margin-top:6px}
-.box-fields label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:800;color:#62786d}
-.box-fields input{border:1.5px solid #d6e7de;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:750;color:var(--ink);letter-spacing:.5px;background:#fbfefc;min-width:0}
+.box-fields{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px;margin-top:6px}
+.box-fields label{min-width:0;display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:800;color:#62786d}
+.box-fields input{width:100%;border:1.5px solid #d6e7de;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:750;color:var(--ink);letter-spacing:.5px;background:#fbfefc;min-width:0}
 .box-hint{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:#8a5b16}
 .box-hint.ok{color:#07603f}
 footer{display:flex;justify-content:center;gap:8px;align-items:center;color:#7f9389;font-size:11px;padding:12px 0 2px}footer strong{color:var(--green);letter-spacing:1px}
