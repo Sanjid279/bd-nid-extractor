@@ -213,36 +213,48 @@
     return { rows, skew, lines, width: gray.w, height: gray.h, gray, canvas };
   }
   // ---- digit classifier (tiny MLP exported by digitmodel.js) ----
-  const BN = "০১২৩৪৫৬৭৮৯";
-  function classify(feat){
+  // 20 classes: 0-9 = Bengali digits, 10-19 = Latin digits. A whole row of boxes is in ONE script,
+  // so the script is chosen by voting over the row, then each cell picks its best digit inside that script.
+  function probs(feat){
     const M = window.DIGIT_MODEL;
     if (!M || !feat || !feat.f) return null;
     const x = new Float32Array(401); x.set(feat.f); x[400] = feat.aspect;
-    const H = M.b1.length, h = new Float32Array(H);
+    const H = M.b1.length, K = M.b2.length, h = new Float32Array(H);
     for (let j = 0; j < H; j++) h[j] = M.b1[j];
     for (let i = 0; i < 401; i++){ const xi = x[i]; if (!xi) continue; const row = M.W1[i]; for (let j = 0; j < H; j++) h[j] += xi * row[j]; }
-    const z = new Float32Array(10);
-    for (let k = 0; k < 10; k++){ let s = M.b2[k]; for (let j = 0; j < H; j++) s += (h[j] > 0 ? h[j] : 0) * M.W2[j][k]; z[k] = s; }
-    let mx = -1e9; for (let k = 0; k < 10; k++) if (z[k] > mx) mx = z[k];
-    let sum = 0; const p = new Float32Array(10); for (let k = 0; k < 10; k++){ p[k] = Math.exp(z[k] - mx); sum += p[k]; }
-    let a = 0, b = -1; for (let k = 0; k < 10; k++) p[k] /= sum;
-    for (let k = 1; k < 10; k++) if (p[k] > p[a]) a = k;
-    for (let k = 0; k < 10; k++) if (k !== a && (b < 0 || p[k] > p[b])) b = k;
-    return { digit: a, p: p[a], alt: b, altP: p[b] };
+    const z = new Float32Array(K);
+    for (let k = 0; k < K; k++){ let s = M.b2[k]; for (let j = 0; j < H; j++) s += (h[j] > 0 ? h[j] : 0) * M.W2[j][k]; z[k] = s; }
+    let mx = -1e9; for (let k = 0; k < K; k++) if (z[k] > mx) mx = z[k];
+    let sum = 0; const p = new Float32Array(K); for (let k = 0; k < K; k++){ p[k] = Math.exp(z[k] - mx); sum += p[k]; }
+    for (let k = 0; k < K; k++) p[k] /= sum;
+    return p;
   }
-  // read every boxed row: returns [{text, cells:[{d,p,alt,box}], sure}]
+  function pick(p, script){           // best digit inside one script, probability renormalised within it
+    const o = script === "latin" ? 10 : 0; let tot = 0, a = 0, b = -1;
+    for (let k = 0; k < 10; k++) tot += p[o + k];
+    for (let k = 1; k < 10; k++) if (p[o + k] > p[o + a]) a = k;
+    for (let k = 0; k < 10; k++) if (k !== a && (b < 0 || p[o + k] > p[o + b])) b = k;
+    return { digit: a, p: tot > 0 ? p[o + a] / tot : 0, alt: b, altP: tot > 0 ? p[o + b] / tot : 0 };
+  }
+  function classify(feat){ const p = probs(feat); return p ? pick(p, "bengali") : null; }
+  // read every boxed row: returns [{text, script, cells:[{d,p,alt,box}], sure}]
   async function readBoxes(src){
     const r = await readImage(src);
     const out = r.rows.map(row => {
-      const cells = row.cells.map(c => {
-        const res = c.feat && c.feat.f ? classify(c.feat) : null;
+      const P = row.cells.map(c => c.feat && c.feat.f ? probs(c.feat) : null);
+      let bn = 0, lt = 0;
+      for (const p of P) if (p){ for (let k = 0; k < 10; k++){ bn += p[k]; lt += p[10 + k]; } }
+      const script = lt > bn ? "latin" : "bengali";
+      const cells = row.cells.map((c, i) => {
+        const res = P[i] ? pick(P[i], script) : null;
         return { box: c.box, d: res ? res.digit : null, p: res ? res.p : 0, alt: res ? res.alt : null, altP: res ? res.altP : 0 };
       });
       const text = cells.map(c => c.d === null ? "?" : String(c.d)).join("");
-      return { text, cells, sure: cells.every(c => c.d !== null && c.p >= 0.8) };
+      return { text, script, cells, sure: cells.every(c => c.d !== null && c.p >= 0.8) };
     });
     return { rows: out, canvas: r.canvas, gray: r.gray, skew: r.skew, width: r.width, height: r.height };
   }
+
   // Flat-field clean-up for the OCR engine: divides out uneven lighting / watermark so text becomes dark-on-white.
   function flatten(canvas){
     const gray = grayOf(canvas), { g, w, h } = gray;
